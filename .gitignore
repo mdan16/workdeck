@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+
+# Xcode（project.yml から生成するため、プロジェクトファイルも含めない）
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# workdeck の状態・設定・ログ（個人の環境やサーバー情報が入るため）
+.workdeck/
+config.local.*
+*.local.json
+*.log
+
+# 秘密情報
+.env
+*.env
+*.p12
+*.mobileprovision
