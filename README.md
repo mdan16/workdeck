@@ -35,6 +35,18 @@ make install
 
 自分のMacでビルドしたアプリは、署名なしで起動できます。更新は `git pull && make install` です。
 
+## 開発
+
+| コマンド | 内容 |
+| --- | --- |
+| `make test` | `WorkdeckCore` のテスト（`swift test`） |
+| `make generate` | XcodeGen で `Workdeck.xcodeproj` を生成 |
+| `make build` | アプリをビルド（`build/` に出力） |
+| `make install` | ビルドして `/Applications` にコピー |
+
+- テストには Swift Testing を使うため、Xcode が必要です。`xcode-select` でコマンドラインツールが選ばれていても、`/Applications` にある Xcode を自動で使います
+- テストは `Fixtures/TestVault/` を一時フォルダにコピーして実行します。本物のVaultは使いません
+
 ## ライセンス
 
 未定

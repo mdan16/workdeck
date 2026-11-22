@@ -1,0 +1,39 @@
+name: Workdeck
+
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+packages:
+  WorkdeckCore:
+    path: Packages/WorkdeckCore
+
+targets:
+  Workdeck:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: WorkdeckCore
+    settings:
+      base:
+        PRODUCT_NAME: workdeck
+        PRODUCT_BUNDLE_IDENTIFIER: local.workdeck.app
+        SWIFT_VERSION: "6.0"
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: workdeck
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        # 手元でビルドして使うため、署名はアドホック（チームなし）
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+
+schemes:
+  Workdeck:
+    build:
+      targets:
+        Workdeck: all
