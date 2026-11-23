@@ -14,6 +14,18 @@ final class AppController {
     ) { [weak self] in
         self?.chooseVault()
     }
+    let timer: TimerController
+    @ObservationIgnored private(set) lazy var taskPicker = TaskPickerController(settings: settings, timer: timer, clock: clock)
+    @ObservationIgnored private(set) lazy var miniWindow = MiniWindowController(
+        settings: settings,
+        timer: timer,
+        openInbox: { [weak self] in self?.inboxPanel.show() },
+        pickTask: { [weak self] in self?.taskPicker.show() }
+    )
+
+    init() {
+        timer = TimerController(settings: settings, clock: clock)
+    }
 
     /// 起動時にショートカットを登録できたか。
     private(set) var shortcutRegistered = true
@@ -24,6 +36,18 @@ final class AppController {
             self?.inboxPanel.toggle()
         }
         shortcutRegistered = HotKeyCenter.shared.register(settings.shortcut)
+        timer.start()
+        miniWindow.start()
+    }
+
+    func setMiniWindowVisible(_ visible: Bool) {
+        settings.showMiniWindow = visible
+        miniWindow.update()
+    }
+
+    func setMiniWindowCorner(_ corner: MiniWindowCorner) {
+        settings.miniWindowCorner = corner
+        miniWindow.update()
     }
 
     /// 登録できなければ元のショートカットに戻して false を返す。
@@ -57,6 +81,7 @@ final class AppController {
         panel.directoryURL = settings.vaultURL
         if panel.runModal() == .OK, let url = panel.url {
             settings.vaultURL = url
+            timer.reload()
         }
     }
 }

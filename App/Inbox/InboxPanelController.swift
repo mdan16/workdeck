@@ -3,41 +3,6 @@ import Carbon.HIToolbox
 import SwiftUI
 import WorkdeckCore
 
-/// 前面のアプリをアクティブにしないまま、キー入力を受けられるパネル。
-///
-/// タイトルバーを持たせると、中身の高さが変わるたびにセーフエリアの再計算とウィンドウの
-/// リサイズが繰り返され、AppKit が例外で落ちる。そのため枠なしにし、角丸と影は自前で描く。
-final class InboxPanel: NSPanel {
-    var onResignKey: (() -> Void)?
-
-    init() {
-        super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 160),
-            styleMask: [.nonactivatingPanel, .borderless],
-            backing: .buffered,
-            defer: true
-        )
-        isFloatingPanel = true
-        level = .floating
-        hidesOnDeactivate = false
-        becomesKeyOnlyIfNeeded = false
-        isReleasedWhenClosed = false
-        isMovableByWindowBackground = true
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-    }
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-
-    override func resignKey() {
-        super.resignKey()
-        onResignKey?()
-    }
-}
-
 /// 受け箱パネルの表示とキーボード操作。
 @MainActor
 final class InboxPanelController {
@@ -47,7 +12,7 @@ final class InboxPanelController {
     private let chooseVault: () -> Void
     let model: InboxPanelModel
 
-    private var panel: InboxPanel?
+    private var panel: InputPanel?
     private var keyMonitor: Any?
     private var closeTask: Task<Void, Never>?
 
@@ -121,13 +86,13 @@ final class InboxPanelController {
     private func handle(_ event: NSEvent) -> Bool {
         guard let panel, event.window === panel else { return false }
         // 日本語入力の変換中は、Enter や Esc を変換の確定・取り消しに使う
-        if let editor = panel.firstResponder as? NSTextView, editor.hasMarkedText() {
+        if panel.isComposingText {
             return false
         }
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command) {
-            return performEditCommand(event)
+            return panel.performEditCommand(event)
         }
 
         let keyCode = Int(event.keyCode)
@@ -164,21 +129,6 @@ final class InboxPanelController {
         }
     }
 
-    /// メニューバーを持たないアプリでも、⌘X・⌘C・⌘V・⌘A・⌘Z が効くようにする。
-    private func performEditCommand(_ event: NSEvent) -> Bool {
-        let shift = event.modifierFlags.contains(.shift)
-        let action: Selector? = switch event.charactersIgnoringModifiers?.lowercased() {
-        case "x": #selector(NSText.cut(_:))
-        case "c": #selector(NSText.copy(_:))
-        case "v": #selector(NSText.paste(_:))
-        case "a": #selector(NSText.selectAll(_:))
-        case "z": shift ? Selector(("redo:")) : Selector(("undo:"))
-        default: nil
-        }
-        guard let action else { return false }
-        return NSApp.sendAction(action, to: nil, from: nil)
-    }
-
     private func applyFocus() {
         if model.form.focus == .title {
             model.titleFocusRequest += 1
@@ -206,8 +156,8 @@ final class InboxPanelController {
 
     // MARK: - パネル
 
-    private func makePanel() -> InboxPanel {
-        let panel = InboxPanel()
+    private func makePanel() -> InputPanel {
+        let panel = InputPanel()
         let view = InboxPanelView(model: model) { [weak self] in
             guard let self else { return }
             close()

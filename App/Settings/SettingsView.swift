@@ -19,6 +19,18 @@ struct SettingsView: View {
             LabeledContent("受け箱のショートカット") {
                 ShortcutRecorder(controller: controller)
             }
+            Toggle("小窓を表示", isOn: Binding(
+                get: { controller.settings.showMiniWindow },
+                set: { controller.setMiniWindowVisible($0) }
+            ))
+            Picker("小窓の位置", selection: Binding(
+                get: { controller.settings.miniWindowCorner },
+                set: { controller.setMiniWindowCorner($0) }
+            )) {
+                ForEach(MiniWindowCorner.allCases, id: \.self) { corner in
+                    Text(corner.label).tag(corner)
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(width: 480)

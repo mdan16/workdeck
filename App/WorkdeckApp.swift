@@ -32,6 +32,18 @@ private struct MenuContent: View {
         Button("受け箱に追加（\(controller.settings.shortcut.displayString)）") {
             controller.inboxPanel.show()
         }
+        Button("タスクを選んで計測…") {
+            controller.taskPicker.show()
+        }
+        if let session = controller.timer.session {
+            Button("タイマーを止める（\(session.title)）") {
+                controller.timer.stop()
+            }
+        }
+        Toggle("小窓を表示", isOn: Binding(
+            get: { controller.settings.showMiniWindow },
+            set: { controller.setMiniWindowVisible($0) }
+        ))
         Divider()
         Button("設定…") {
             NSApp.activate()
