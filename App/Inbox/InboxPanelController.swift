@@ -4,13 +4,16 @@ import SwiftUI
 import WorkdeckCore
 
 /// 前面のアプリをアクティブにしないまま、キー入力を受けられるパネル。
+///
+/// タイトルバーを持たせると、中身の高さが変わるたびにセーフエリアの再計算とウィンドウの
+/// リサイズが繰り返され、AppKit が例外で落ちる。そのため枠なしにし、角丸と影は自前で描く。
 final class InboxPanel: NSPanel {
     var onResignKey: (() -> Void)?
 
     init() {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 160),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
+            styleMask: [.nonactivatingPanel, .borderless],
             backing: .buffered,
             defer: true
         )
@@ -20,12 +23,10 @@ final class InboxPanel: NSPanel {
         becomesKeyOnlyIfNeeded = false
         isReleasedWhenClosed = false
         isMovableByWindowBackground = true
-        titleVisibility = .hidden
-        titlebarAppearsTransparent = true
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            standardWindowButton(button)?.isHidden = true
-        }
     }
 
     override var canBecomeKey: Bool { true }
@@ -214,10 +215,18 @@ final class InboxPanelController {
             if settings.vaultURL != nil {
                 show()
             }
+        } onHeightChange: { [weak self] height in
+            // 描画の途中でウィンドウの大きさを変えると再帰して落ちるため、次の周回で変える
+            DispatchQueue.main.async {
+                self?.resize(height: height)
+            }
         }
+        // NSHostingController にウィンドウの大きさを任せると、リンクの札の更新でレイアウトが
+        // 再帰して落ちるため、大きさは resize(height:) で自前で合わせる
         let hosting = NSHostingController(rootView: view)
-        hosting.sizingOptions = .preferredContentSize
+        hosting.sizingOptions = []
         panel.contentViewController = hosting
+        panel.setContentSize(hosting.view.fittingSize)
         panel.onResignKey = { [weak self] in
             MainActor.assumeIsolated {
                 // 他の場所をクリックしたら閉じる
@@ -233,8 +242,16 @@ final class InboxPanelController {
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main else { return }
         let frame = screen.visibleFrame
-        panel.layoutIfNeeded()
         let width = panel.frame.width
         panel.setFrameTopLeftPoint(NSPoint(x: frame.midX - width / 2, y: frame.maxY - frame.height * 0.22))
+    }
+
+    /// 上端の位置を保ったまま高さを合わせる。
+    private func resize(height: CGFloat) {
+        guard let panel, abs(panel.frame.height - height) > 0.5 else { return }
+        var frame = panel.frame
+        frame.origin.y += frame.height - height
+        frame.size.height = height
+        panel.setFrame(frame, display: true)
     }
 }
