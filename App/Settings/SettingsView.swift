@@ -1,0 +1,89 @@
+import AppKit
+import Carbon.HIToolbox
+import SwiftUI
+
+struct SettingsView: View {
+    let controller: AppController
+
+    var body: some View {
+        Form {
+            LabeledContent("Vault") {
+                HStack {
+                    Text(controller.settings.vaultURL?.path(percentEncoded: false) ?? "未設定")
+                        .foregroundStyle(controller.settings.vaultURL == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    Button("選ぶ…") { controller.chooseVault() }
+                }
+            }
+            LabeledContent("受け箱のショートカット") {
+                ShortcutRecorder(controller: controller)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 480)
+    }
+}
+
+/// クリックしてから押したキーを、新しいショートカットにする。Escで取り消す。
+private struct ShortcutRecorder: View {
+    let controller: AppController
+
+    @State private var recording = false
+    @State private var monitor: Any?
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            Button(recording ? "キーを押す…" : controller.settings.shortcut.displayString) {
+                recording ? stop() : start()
+            }
+            .monospaced()
+            if let message {
+                Text(message).font(.caption).foregroundStyle(.red)
+            } else if !controller.shortcutRegistered {
+                Text("ショートカットを登録できませんでした").font(.caption).foregroundStyle(.red)
+            }
+        }
+        .onDisappear { stop() }
+    }
+
+    private func start() {
+        message = nil
+        controller.suspendShortcut()
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated {
+                record(event)
+            }
+            return nil
+        }
+    }
+
+    private func record(_ event: NSEvent) {
+        let flags = event.modifierFlags.intersection(Shortcut.relevantModifiers)
+        if Int(event.keyCode) == kVK_Escape, flags.isEmpty {
+            stop()
+            return
+        }
+        guard let shortcut = Shortcut(event: event) else {
+            message = "⌘・⌥・⌃のどれかと組み合わせてください"
+            return
+        }
+        stop()
+        if !controller.changeShortcut(shortcut) {
+            message = "このショートカットは使えません"
+        }
+    }
+
+    private func stop() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        monitor = nil
+        if recording {
+            recording = false
+            controller.resumeShortcut()
+        }
+    }
+}

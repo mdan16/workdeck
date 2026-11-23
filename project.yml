@@ -27,6 +27,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: workdeck
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        # メニューバーのアイコンとパネルだけで使うため、Dock には出さない
+        INFOPLIST_KEY_LSUIElement: YES
         # 手元でビルドして使うため、署名はアドホック（チームなし）
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
