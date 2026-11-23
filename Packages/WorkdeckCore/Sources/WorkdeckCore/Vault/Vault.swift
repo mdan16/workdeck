@@ -19,9 +19,9 @@ public struct Vault: Sendable {
 
     public let root: URL
     private let clock: any WorkdeckClock
-    private let calendar: Calendar
+    let calendar: Calendar
     private let idGenerator: BlockIDGenerator
-    private let access = CoordinatedFileAccess()
+    let access = CoordinatedFileAccess()
 
     public init(
         root: URL,
@@ -152,7 +152,7 @@ public struct Vault: Sendable {
         return url
     }
 
-    private static func document(_ data: Data, path: String) throws -> MarkdownDocument {
+    static func document(_ data: Data, path: String) throws -> MarkdownDocument {
         guard let document = MarkdownDocument(data: data) else { throw VaultError.notUTF8(path) }
         return document
     }

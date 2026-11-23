@@ -5,12 +5,31 @@ public enum StateStoreError: Error, Equatable, Sendable {
     case invalidJSON
 }
 
+/// 計測中のタイマー。アプリを終了しても続けられるよう state.json に置く。
+public struct TimerSession: Equatable, Sendable {
+    public var blockID: String
+    /// タスクがあるノートの、Vault からの相対パス。
+    public var path: String
+    public var title: String
+    public var startedAt: Date
+
+    public init(blockID: String, path: String, title: String, startedAt: Date) {
+        self.blockID = blockID
+        self.path = path
+        self.title = title
+        self.startedAt = startedAt
+    }
+}
+
 /// Vault 内の `.workdeck/state.json`。アプリ専用の情報をブロックIDと結びつけて保存する。
 ///
 /// 書き込むときは読み直してから必要な項目だけを変え、知らない項目は残す。
 ///
 /// ```json
-/// { "checks": { "t9c21": { "due": "2026-11-23T13:00:00+09:00" } } }
+/// {
+///   "checks": { "t9c21": { "due": "2026-11-23T13:00:00+09:00" } },
+///   "timer": { "blockID": "t8f3a", "path": "Projects/demo.md", "title": "…", "startedAt": "…" }
+/// }
 /// ```
 public struct StateStore: Sendable {
     public static let path = ".workdeck/state.json"
@@ -24,24 +43,70 @@ public struct StateStore: Sendable {
         self.timeZone = timeZone
     }
 
+    // MARK: - 確認枠
+
     /// 返信確認の時刻。
     public func checkDue(blockID: String) throws -> Date? {
-        guard let data = try access.read(url) else { return nil }
-        let root = try Self.object(data)
-        let checks = root["checks"] as? [String: Any]
-        let entry = checks?[blockID] as? [String: Any]
-        return (entry?["due"] as? String).flatMap { formatter.date(from: $0) }
+        try checks()[blockID]
+    }
+
+    /// すべての返信確認の時刻（ブロックID → 時刻）。
+    public func checks() throws -> [String: Date] {
+        let checks = try read()["checks"] as? [String: Any] ?? [:]
+        return checks.compactMapValues { entry in
+            ((entry as? [String: Any])?["due"] as? String).flatMap { formatter.date(from: $0) }
+        }
     }
 
     public func setCheck(blockID: String, due: Date) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try access.modify(url) { data in
-            var root = try data.map(Self.object) ?? [:]
+        try update { root in
             var checks = root["checks"] as? [String: Any] ?? [:]
             var entry = checks[blockID] as? [String: Any] ?? [:]
             entry["due"] = formatter.string(from: due)
             checks[blockID] = entry
             root["checks"] = checks
+        }
+    }
+
+    // MARK: - タイマー
+
+    public func timer() throws -> TimerSession? {
+        guard let entry = try read()["timer"] as? [String: Any],
+              let blockID = entry["blockID"] as? String,
+              let path = entry["path"] as? String,
+              let title = entry["title"] as? String,
+              let startedAt = (entry["startedAt"] as? String).flatMap({ formatter.date(from: $0) })
+        else { return nil }
+        return TimerSession(blockID: blockID, path: path, title: title, startedAt: startedAt)
+    }
+
+    public func setTimer(_ session: TimerSession?) throws {
+        try update { root in
+            guard let session else {
+                root["timer"] = nil
+                return
+            }
+            var entry = root["timer"] as? [String: Any] ?? [:]
+            entry["blockID"] = session.blockID
+            entry["path"] = session.path
+            entry["title"] = session.title
+            entry["startedAt"] = formatter.string(from: session.startedAt)
+            root["timer"] = entry
+        }
+    }
+
+    // MARK: - 読み書き
+
+    private func read() throws -> [String: Any] {
+        guard let data = try access.read(url) else { return [:] }
+        return try Self.object(data)
+    }
+
+    private func update(_ change: (inout [String: Any]) throws -> Void) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try access.modify(url) { data in
+            var root = try data.map(Self.object) ?? [:]
+            try change(&root)
             var output = try JSONSerialization.data(
                 withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             output.append(0x0A)
@@ -49,6 +114,7 @@ public struct StateStore: Sendable {
         }
     }
 
+    // 秒まで持つ（タイマーの開始時刻のため）
     private var formatter: ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.timeZone = timeZone
