@@ -8,10 +8,7 @@ let package = Package(
         .library(name: "WorkdeckCore", targets: ["WorkdeckCore"]),
     ],
     targets: [
-        .target(
-            name: "WorkdeckCore",
-            exclude: ["Rules/.gitkeep", "State/.gitkeep"]
-        ),
+        .target(name: "WorkdeckCore"),
         .testTarget(
             name: "WorkdeckCoreTests",
             dependencies: ["WorkdeckCore"]
