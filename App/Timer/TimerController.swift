@@ -83,6 +83,10 @@ final class TimerController {
             let text = "今日のデイリーノート（\(path)）がありません。Obsidianで作ってから始めてください"
             show(text, isError: true)
             return text
+        case .failure(WorkTimerError.inMeeting):
+            let text = "会議モードの間は計測できません"
+            show(text, isError: true)
+            return text
         case .failure(let error):
             let text = "計測を始められませんでした（\(error)）"
             show(text, isError: true)

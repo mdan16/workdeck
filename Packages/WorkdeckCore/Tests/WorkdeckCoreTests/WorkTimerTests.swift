@@ -143,6 +143,22 @@ struct WorkTimerTests {
         #expect(try timer.current() == running)
     }
 
+    @Test func doesNotStartInMeetingMode() throws {
+        let temp = try TempVault()
+        try setUp(temp)
+        let clock = TestClock()
+        let store = StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone)
+        try store.setMode(ModeState(mode: .meeting, since: clock.now()))
+        let timer = timer(temp, clock)
+        #expect(throws: WorkTimerError.inMeeting) {
+            try timer.start(task(temp, "t8f3a"))
+        }
+        #expect(try timer.current() == nil)
+
+        try store.setMode(ModeState(mode: .normal, since: clock.now()))
+        #expect(try timer.start(task(temp, "t8f3a")).session.blockID == "t8f3a")
+    }
+
     @Test func dailyNoteOnlyInICloudCounts() throws {
         let temp = try TempVault()
         try temp.writeExternally(".2026-11-23.md.icloud", "")

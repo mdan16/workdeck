@@ -39,6 +39,7 @@ private struct MenuContent: View {
         Button("タスクを選んで計測…") {
             controller.taskPicker.show()
         }
+        .disabled(controller.mode.mode == .meeting)
         if let session = controller.timer.session {
             Button("タイマーを止める（\(session.title)）") {
                 controller.timer.stop()

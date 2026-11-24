@@ -155,7 +155,10 @@ struct MiniWindowView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(timer.session == nil ? "タスクを選んで計測" : "タイマーを止める")
+            .disabled(timer.session == nil && mode.state.mode == .meeting)
+            .help(timer.session == nil
+                ? (mode.state.mode == .meeting ? "会議モードの間は計測できません" : "タスクを選んで計測")
+                : "タイマーを止める")
         }
         .padding(.horizontal, 12)
         .frame(width: Self.size.width, height: Self.size.height)

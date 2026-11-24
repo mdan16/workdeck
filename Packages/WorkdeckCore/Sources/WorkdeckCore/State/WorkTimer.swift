@@ -26,8 +26,11 @@ public struct WorkTimer: Sendable {
     ///
     /// 今日のデイリーノートがなければ始めない。こちらで作るとテンプレートが使われなくなるため、
     /// Obsidian で作ってもらう。このとき計測中のタイマーはそのまま続く。
+    ///
+    /// 会議モードの間は始めない（作業と会議の時間が重ならないようにするため）。
     @discardableResult
     public func start(_ task: LocatedTask) throws -> TimerStart {
+        guard try state.mode()?.mode != .meeting else { throw WorkTimerError.inMeeting }
         let path = todayNotePath()
         guard try vault.fileExists(path) else { throw WorkTimerError.dailyNoteMissing(path: path) }
 
@@ -69,6 +72,8 @@ public struct WorkTimer: Sendable {
 
 public enum WorkTimerError: Error, Equatable, Sendable {
     case dailyNoteMissing(path: String)
+    /// 会議モードの間は計測を始めない。
+    case inMeeting
 }
 
 /// 止めたときに記録したかどうか。
