@@ -26,7 +26,7 @@ public struct TaskItem: Equatable, Sendable {
         tokens = parts.tokens
     }
 
-    /// 新しいタスクを作る。項目は「タイトル リンク タグ ⏳ 📅 ➕ ^id」の順に並べる。
+    /// 新しいタスクを作る。項目は「タイトル リンク タグ ⏳ 📅 ➕ 🆔」の順に並べる（TaskForge と同じく ID は行末）。
     public init(
         title: String,
         links: [Link] = [],
@@ -45,7 +45,7 @@ public struct TaskItem: Equatable, Sendable {
         if let scheduled { parts.append("\(DateField.scheduled.signifier) \(scheduled)") }
         if let due { parts.append("\(DateField.due.signifier) \(due)") }
         if let created { parts.append("\(DateField.created.signifier) \(created)") }
-        if let taskID { parts.append("^" + taskID) }
+        if let taskID { parts.append("🆔 " + taskID) }
 
         self.init(line: "- [ ] " + parts.filter { !$0.isEmpty }.joined(separator: " "))!
     }
@@ -81,7 +81,14 @@ public struct TaskItem: Equatable, Sendable {
         }
     }
 
+    /// タスクを特定する ID。🆔 があればそれ、なければ行末のブロックID（`^id`）。
     public var taskID: String? {
+        for case .taskID(let id, _, _) in tokens { return id }
+        return blockRef
+    }
+
+    /// 行末のブロックID（`^id` の `id`）。
+    public var blockRef: String? {
         for case .blockRef(let id) in tokens { return id }
         return nil
     }
@@ -129,15 +136,32 @@ public struct TaskItem: Equatable, Sendable {
         }
     }
 
-    /// ブロックIDは英数字と `-` だけを受け付ける。
+    /// 🆔 を付ける（あれば書き換える）。英数字と `-` `_` だけを受け付ける。
+    /// 行末のブロックID（`^id`）があれば、その手前に入れる。
     public mutating func setID(_ id: String) {
-        precondition(!id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") },
-                     "invalid block ID: \(id)")
-        if let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }) {
-            tokens[index] = .blockRef(id)
+        precondition(!id.isEmpty && id.allSatisfy(isTaskIDCharacter), "invalid task ID: \(id)")
+        if let index = tokens.firstIndex(where: { if case .taskID = $0 { true } else { false } }) {
+            guard case .taskID(_, let signifier, let gap) = tokens[index] else { return }
+            tokens[index] = .taskID(id, signifier: signifier, gap: gap)
         } else {
-            insert(.blockRef(id), at: insertionIndex(beforeID: false))
+            let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } })
+            insert(.taskID(id, signifier: "🆔", gap: " "), at: index ?? insertionIndex(beforeID: false))
         }
+    }
+
+    /// 行末のブロックID（`^id`）を外す。
+    public mutating func removeBlockRef() {
+        if let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }) {
+            remove(at: index)
+        }
+    }
+
+    /// 行末のブロックID（`^id`）を、同じ値の 🆔 に置き換える。
+    public mutating func convertBlockRefToTaskID() {
+        guard let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }),
+              case .blockRef(let id) = tokens[index]
+        else { return }
+        tokens[index] = .taskID(id, signifier: "🆔", gap: " ")
     }
 
     public mutating func markDone(on date: TaskDate) {
@@ -152,9 +176,9 @@ public struct TaskItem: Equatable, Sendable {
 
     // MARK: - 部品の追加と削除
 
-    /// 末尾の空白の手前（`beforeID` なら、さらにブロックIDの手前）。
+    /// 末尾の空白の手前（`beforeID` なら、さらに 🆔 とブロックIDの手前）。
     private func insertionIndex(beforeID: Bool) -> Int {
-        if beforeID, let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }) {
+        if beforeID, let index = tokens.firstIndex(where: \.isID) {
             return index
         }
         var index = tokens.endIndex

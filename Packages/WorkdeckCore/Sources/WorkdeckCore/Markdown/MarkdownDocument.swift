@@ -71,10 +71,13 @@ public struct MarkdownDocument: Equatable, Sendable {
         lines.append(Line(content: content, terminator: terminator))
     }
 
-    /// ファイル内のブロックID（タスク以外の行も含む）。
+    /// ファイル内の ID：タスクの 🆔 と、ブロックID（タスク以外の行も含む）。新しい ID はこれと重ならないようにする。
     public var taskIDs: Set<String> {
         var ids = Set<String>()
         for line in lines {
+            if let id = TaskItem(line: line.content)?.taskID {
+                ids.insert(id)
+            }
             guard let caret = line.content.lastIndex(of: "^") else { continue }
             guard caret == line.content.startIndex || line.content[line.content.index(before: caret)].isWhitespace
             else { continue }

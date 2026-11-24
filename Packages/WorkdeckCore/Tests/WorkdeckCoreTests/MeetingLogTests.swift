@@ -33,7 +33,7 @@ struct MeetingLogTests {
             return
         }
         #expect(try timer.current() == nil)
-        #expect(try temp.text(daily).contains("- 09:00 - 09:20 [[Projects/demo-project#^t8f3a|PROJ-123 ログイン修正]]\n"))
+        #expect(try temp.text(daily).contains("- 09:00 - 09:20 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)\n"))
     }
 
     @Test func startWithoutTimer() throws {

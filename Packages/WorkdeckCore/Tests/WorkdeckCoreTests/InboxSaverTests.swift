@@ -28,7 +28,7 @@ struct InboxSaverTests {
         let after = try temp.data("Inbox.md")
         #expect(after.starts(with: before))
         #expect(try temp.text("Inbox.md").hasSuffix(
-            "- [ ] Aさん API仕様の回答確認 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 ^t0aa1\n"))
+            "- [ ] Aさん API仕様の回答確認 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 🆔 t0aa1\n"))
 
         let due = try StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone).checkDue(taskID: "t0aa1")
         #expect(due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 13)))

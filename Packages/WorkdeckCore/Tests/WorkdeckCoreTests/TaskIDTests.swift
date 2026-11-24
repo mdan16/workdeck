@@ -6,9 +6,8 @@ struct TaskIDTests {
         let generator = TaskIDGenerator()
         for _ in 0..<200 {
             let id = try generator.generate(avoiding: [])
-            #expect(id.count == 5)
-            #expect(id.first == "t")
-            #expect(id.dropFirst().allSatisfy { TaskIDGenerator.alphabet.contains($0) })
+            #expect(id.count == 8)
+            #expect(id.allSatisfy { TaskIDGenerator.alphabet.contains($0) })
         }
     }
 

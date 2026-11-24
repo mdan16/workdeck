@@ -80,6 +80,12 @@ enum TaskLineParser {
             }
             let word = body[i..<j]
 
+            if let (token, next) = parseTaskID(word: word, wordEnd: j, in: body) {
+                tokens.append(token)
+                i = next
+                continue
+            }
+
             if let (token, next) = parseDate(word: word, wordEnd: j, in: body) {
                 tokens.append(token)
                 i = next
@@ -150,6 +156,21 @@ enum TaskLineParser {
               let date = TaskDate(body[gapEnd..<dateEnd])
         else { return nil }
         return (.date(field, date, signifier: String(first), gap: String(body[wordEnd..<gapEnd])), dateEnd)
+    }
+
+    /// `🆔 abc123` と `🆔abc123` の両方を読む。
+    private static func parseTaskID(word: Substring, wordEnd: Substring.Index, in body: Substring) -> (TaskToken, Substring.Index)? {
+        guard let first = word.first, first.isTaskIDSignifier else { return nil }
+        let rest = word.dropFirst()
+        if !rest.isEmpty {
+            guard rest.allSatisfy(isTaskIDCharacter) else { return nil }
+            return (.taskID(String(rest), signifier: String(first), gap: ""), wordEnd)
+        }
+        let gapEnd = body[wordEnd...].firstIndex { !$0.isWhitespace } ?? body.endIndex
+        guard gapEnd > wordEnd else { return nil }
+        let idEnd = body[gapEnd...].firstIndex { !isTaskIDCharacter($0) } ?? body.endIndex
+        guard idEnd > gapEnd, idEnd == body.endIndex || body[idEnd].isWhitespace else { return nil }
+        return (.taskID(String(body[gapEnd..<idEnd]), signifier: String(first), gap: String(body[wordEnd..<gapEnd])), idEnd)
     }
 
     /// `#` に続く、文字・数字・`_` `-` `/` の並び。数字だけのものはタグにしない（Obsidian と同じ）。

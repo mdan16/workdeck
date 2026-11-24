@@ -38,13 +38,13 @@ struct WorkTimerTests {
             Issue.record("記録されなかった")
             return
         }
-        #expect(entry.line(calendar: TempVault.calendar) == "- 09:00 - 09:25 [[Projects/demo-project#^t8f3a|PROJ-123 ログイン修正]]")
+        #expect(entry.line(calendar: TempVault.calendar) == "- 09:00 - 09:25 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)")
         #expect(try timer.current() == nil)
 
         // 「## 作業時間」の既存の行の後ろに入り、他は変わらない
         #expect(try temp.text(daily) == before.replacingOccurrences(
             of: "- 09:30 - 10:00 確認枠\n",
-            with: "- 09:30 - 10:00 確認枠\n- 09:00 - 09:25 [[Projects/demo-project#^t8f3a|PROJ-123 ログイン修正]]\n"))
+            with: "- 09:30 - 10:00 確認枠\n- 09:00 - 09:25 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)\n"))
     }
 
     @Test func switchingRecordsThePreviousTask() throws {
@@ -66,8 +66,8 @@ struct WorkTimerTests {
         let lines = try temp.text(daily).split(separator: "\n").filter { $0.hasPrefix("- 09:") }
         #expect(lines == [
             "- 09:30 - 10:00 確認枠",
-            "- 09:00 - 09:30 [[Projects/demo-project#^t8f3a|PROJ-123 ログイン修正]]",
-            "- 09:30 - 09:45 [[Projects/demo-project#^t2k9m|Bさんの変更を確認]]",
+            "- 09:00 - 09:30 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)",
+            "- 09:30 - 09:45 [[Projects/demo-project|Bさんの変更を確認]] (t2k9m)",
         ])
     }
 
@@ -112,7 +112,7 @@ struct WorkTimerTests {
         let timer = timer(temp, TestClock(), ids: ["tnew1"])
         let session = try timer.start(task(temp, nil)).session
         #expect(session.taskID == "tnew1")
-        #expect(try temp.text(project).contains("- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tnew1\n"))
+        #expect(try temp.text(project).contains("- [ ] 打ち上げのお店を探す 🍣 #雑務 🆔 tnew1\n"))
     }
 
     @Test func doesNotStartWithoutTodaysDailyNote() throws {
@@ -185,7 +185,7 @@ struct WorkLogTests {
         title: "a|b [c]", path: "Inbox.md", taskID: "t1111")
 
     @Test func lineEscapesLinkCharacters() {
-        #expect(entry.line(calendar: calendar) == "- 09:00 - 09:30 [[Inbox#^t1111|a｜b ［c］]]")
+        #expect(entry.line(calendar: calendar) == "- 09:00 - 09:30 [[Inbox|a｜b ［c］]] (t1111)")
     }
 
     func inserted(_ text: String) throws -> String {

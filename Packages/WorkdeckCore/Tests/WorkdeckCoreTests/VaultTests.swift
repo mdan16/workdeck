@@ -58,7 +58,7 @@ struct VaultTests {
         for index in beforeLines.indices where index != located.line {
             #expect(afterLines[index] == beforeLines[index])
         }
-        #expect(afterLines[located.line].content == "- [ ] 09:30 - 10:00 確認枠・チャット ⏳ 2026-11-23 ^\(id)")
+        #expect(afterLines[located.line].content == "- [ ] 09:30 - 10:00 確認枠・チャット ⏳ 2026-11-23 🆔 \(id)")
         #expect(afterLines.last?.terminator == "")
     }
 
@@ -97,14 +97,14 @@ struct VaultTests {
         #expect(done.status == .done)
         #expect(try temp.text(project) == before.replacingOccurrences(
             of: "- [ ] 打ち上げのお店を探す 🍣 #雑務\n",
-            with: "- [x] 打ち上げのお店を探す 🍣 #雑務 ✅ 2026-11-23 ^tdone\n"))
+            with: "- [x] 打ち上げのお店を探す 🍣 #雑務 ✅ 2026-11-23 🆔 tdone\n"))
 
-        // 戻すと、IDだけが残る
+        // 戻すと、🆔 だけが残る
         let reread = try #require(try vault.tasks(in: project).first { $0.task.taskID == "tdone" })
         try vault.setDone(reread, false)
         #expect(try temp.text(project) == before.replacingOccurrences(
             of: "- [ ] 打ち上げのお店を探す 🍣 #雑務\n",
-            with: "- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tdone\n"))
+            with: "- [ ] 打ち上げのお店を探す 🍣 #雑務 🆔 tdone\n"))
     }
 
     // MARK: - ブロックIDの付与
@@ -118,7 +118,7 @@ struct VaultTests {
         let id = try vault.assignID(to: located)
         #expect(id == "tn3w1")
         let reread = try vault.tasks(in: project)
-        #expect(reread.first { $0.line == located.line }?.task.line == "- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tn3w1")
+        #expect(reread.first { $0.line == located.line }?.task.line == "- [ ] 打ち上げのお店を探す 🍣 #雑務 🆔 tn3w1")
     }
 
     @Test func assignIDKeepsExistingID() throws {

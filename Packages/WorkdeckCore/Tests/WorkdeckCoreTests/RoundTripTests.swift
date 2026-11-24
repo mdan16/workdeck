@@ -67,7 +67,7 @@ struct RoundTripTests {
     @Test func setIDOnEmptyBody() throws {
         var task = try #require(TaskItem(line: "- [ ]"))
         task.setID("t0000")
-        #expect(task.line == "- [ ] ^t0000")
+        #expect(task.line == "- [ ] 🆔 t0000")
     }
 
     @Test func newTaskLayout() {
@@ -79,7 +79,7 @@ struct RoundTripTests {
             taskID: "t9c21"
         )
         #expect(task.line ==
-            "- [ ] Aさん API仕様の回答確認 改行 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 ^t9c21")
+            "- [ ] Aさん API仕様の回答確認 改行 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 🆔 t9c21")
         #expect(task.title == "Aさん API仕様の回答確認 改行")
     }
 }

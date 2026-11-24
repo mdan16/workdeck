@@ -86,9 +86,11 @@ public struct WorkLogEntry: Equatable, Sendable {
         self.taskID = taskID
     }
 
-    /// `- 09:30 - 10:00 [[Projects/demo#^t8f3a|タイトル]]`
+    /// `- 09:30 - 10:00 [[Projects/demo|タイトル]] (muxeqn27)`
+    ///
+    /// 🆔 は Obsidian のリンク先に使えないため、リンクはノートまでにし、タスクは後ろの ID で特定する。
     public func line(calendar: Calendar) -> String {
-        "- \(Self.timeRange(start, end, calendar)) [[\(Self.linkTarget(path))#^\(taskID)|\(Self.label(title))]]"
+        "- \(Self.timeRange(start, end, calendar)) [[\(Self.linkTarget(path))|\(Self.label(title))]] (\(taskID))"
     }
 
     /// `09:30 - 10:00`
