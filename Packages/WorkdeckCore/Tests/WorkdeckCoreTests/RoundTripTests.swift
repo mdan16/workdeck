@@ -16,7 +16,7 @@ struct RoundTripTests {
     }
 
     @Test(arguments: [
-        "- [ ] タイトル [Teams](https://teams.microsoft.com/l/message/...) #待ち ⏳ 2026-11-24 📅 2026-11-30 ➕ 2026-11-22 ^t8f3a",
+        "- [ ] タイトル [Teams](https://teams.microsoft.com/l/message/...) #待ち ⏳ 2026-11-24 📅 2026-11-30 ➕ 2026-11-22 🆔 mvq8f3ak",
         "- [ ]   空白が  多い   行  ",
         "- [ ]",
         "- [ ] ",
@@ -32,9 +32,9 @@ struct RoundTripTests {
     }
 
     @Test func changingOneFieldKeepsTheRest() throws {
-        var task = try #require(TaskItem(line: "- [ ] 📅 2026-11-28  #レビュー Bさん ⏳2026-11-23 🍣 ^t2k9m"))
+        var task = try #require(TaskItem(line: "- [ ] 📅 2026-11-28  #レビュー Bさん ⏳2026-11-23 🍣 🆔 mvq2k9mb"))
         task.scheduled = date("2026-11-25")
-        #expect(task.line == "- [ ] 📅 2026-11-28  #レビュー Bさん ⏳2026-11-25 🍣 ^t2k9m")
+        #expect(task.line == "- [ ] 📅 2026-11-28  #レビュー Bさん ⏳2026-11-25 🍣 🆔 mvq2k9mb")
     }
 
     @Test func addingFieldGoesBeforeID() throws {
@@ -76,10 +76,10 @@ struct RoundTripTests {
             links: [Link(label: "Teams", url: "https://teams.microsoft.com/l/message/...")],
             tags: ["待ち"],
             created: date("2026-11-23"),
-            taskID: "t9c21"
+            taskID: "mvq9c21h"
         )
         #expect(task.line ==
-            "- [ ] Aさん API仕様の回答確認 改行 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 🆔 t9c21")
+            "- [ ] Aさん API仕様の回答確認 改行 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 🆔 mvq9c21h")
         #expect(task.title == "Aさん API仕様の回答確認 改行")
     }
 }

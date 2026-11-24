@@ -24,7 +24,7 @@ struct MeetingLogTests {
         try setUp(temp)
         let clock = TestClock()
         let timer = WorkTimer(vaultRoot: temp.root, clock: clock, calendar: TempVault.calendar)
-        let task = try #require(try temp.vault().tasks(in: project).first { $0.task.taskID == "t8f3a" })
+        let task = try #require(try temp.vault().tasks(in: project).first { $0.task.taskID == "mvq8f3ak" })
         try timer.start(task)
         clock.advance(minutes: 20)
 
@@ -33,7 +33,7 @@ struct MeetingLogTests {
             return
         }
         #expect(try timer.current() == nil)
-        #expect(try temp.text(daily).contains("- 09:00 - 09:20 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)\n"))
+        #expect(try temp.text(daily).contains("- 09:00 - 09:20 [[Projects/demo-project|PROJ-123 ログイン修正]] (mvq8f3ak)\n"))
     }
 
     @Test func startWithoutTimer() throws {

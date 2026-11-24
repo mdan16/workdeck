@@ -1,5 +1,6 @@
 /// Tasks の日付項目。
 public enum DateField: Sendable, CaseIterable {
+    case start      // 🛫
     case scheduled  // ⏳
     case due        // 📅
     case done       // ✅
@@ -8,6 +9,7 @@ public enum DateField: Sendable, CaseIterable {
     /// 新しく書き込むときに使う絵文字。
     public var signifier: String {
         switch self {
+        case .start: "🛫"
         case .scheduled: "⏳"
         case .due: "📅"
         case .done: "✅"
@@ -18,6 +20,7 @@ public enum DateField: Sendable, CaseIterable {
     /// 読むときは Obsidian Tasks が受け付ける別の絵文字も認める。
     init?(signifier: Character) {
         switch signifier.withoutVariationSelector {
+        case "🛫": self = .start
         case "⏳", "⌛": self = .scheduled
         case "📅", "📆", "🗓": self = .due
         case "✅": self = .done
@@ -45,7 +48,7 @@ public struct Link: Hashable, Sendable {
 enum TaskToken: Equatable, Sendable {
     case space(String)
     case text(String)
-    /// アプリが扱わない Tasks の項目（🔁 優先度 🛫 など）。タイトルに含めず、そのまま残す。
+    /// アプリが扱わない Tasks の項目（🔁 優先度など）。タイトルに含めず、そのまま残す。
     case extra(String)
     case link(Link, raw: String)
     case tag(String, raw: String)
@@ -95,7 +98,7 @@ extension Character {
         return scalars.isEmpty ? self : Character(String(String.UnicodeScalarView(scalars)))
     }
 
-    /// Tasks の項目のうち、workdeck が中身を解釈しないもの。
+    /// Tasks の項目のうち、workdeck が中身を解釈しないもの。🛫 は日付として読めなかったときだけ、ここで残す。
     var isOtherTasksSignifier: Bool {
         ["🔺", "⏫", "🔼", "🔽", "⏬", "🛫", "🔁", "⛔", "🏁", "❌"]
             .contains(withoutVariationSelector)

@@ -6,7 +6,7 @@ struct InboxTests {
     @Test func appendKeepsExistingContent() throws {
         let temp = try TempVault()
         let before = try temp.data("Inbox.md")
-        let vault = temp.vault(idGenerator: SequenceCandidates(["t9c21", "tabcd"]).generator)
+        let vault = temp.vault(idGenerator: SequenceCandidates(["mvq9c21h", "tabcd"]).generator)
 
         let task = try vault.appendToInbox(TaskItem(
             title: "Aさん API仕様の回答確認",

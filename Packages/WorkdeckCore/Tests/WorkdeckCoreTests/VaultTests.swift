@@ -8,7 +8,7 @@ struct VaultTests {
     @Test func listsTasks() throws {
         let temp = try TempVault()
         let tasks = try temp.vault().tasks(in: project)
-        #expect(tasks.map(\.task.taskID) == ["t8f3a", "t2k9m", "t1b2c", "t5p0q", nil, "t7r3d", nil, "t0a0a"])
+        #expect(tasks.map(\.task.taskID) == ["mvq8f3ak", "mvq2k9mb", "mvq1b2cd", "mvq5p0qe", nil, "mvq7r3df", nil, "mvq0a0ag"])
         #expect(tasks.first?.line == 11)
         #expect(tasks.first?.rawLine.hasPrefix("- [ ] PROJ-123") == true)
     }
@@ -32,13 +32,13 @@ struct VaultTests {
         let temp = try TempVault()
         let before = try temp.text(project)
 
-        let task = try temp.vault().completeTask(taskID: "t8f3a", in: project)
+        let task = try temp.vault().completeTask(taskID: "mvq8f3ak", in: project)
         #expect(task.status == .done)
 
         let after = try temp.text(project)
         let expected = before.replacingOccurrences(
-            of: "- [ ] PROJ-123 ログイン修正 #開発 ⏳ 2026-11-24 📅 2026-11-30 ➕ 2026-11-22 ^t8f3a",
-            with: "- [x] PROJ-123 ログイン修正 #開発 ⏳ 2026-11-24 📅 2026-11-30 ➕ 2026-11-22 ✅ 2026-11-23 ^t8f3a")
+            of: "- [ ] PROJ-123 ログイン修正 #開発 ⏳ 2026-11-24 📅 2026-11-30 ➕ 2026-11-22 🆔 mvq8f3ak",
+            with: "- [x] PROJ-123 ログイン修正 #開発 ⏳ 2026-11-24 📅 2026-11-30 ➕ 2026-11-22 ✅ 2026-11-23 🆔 mvq8f3ak")
         #expect(after != before)
         #expect(after == expected)
     }
@@ -66,7 +66,7 @@ struct VaultTests {
         let temp = try TempVault()
         let url = temp.root.appending(path: project)
         let before = try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int
-        try temp.vault().updateTask(taskID: "t8f3a", in: project) { _ in }
+        try temp.vault().updateTask(taskID: "mvq8f3ak", in: project) { _ in }
         let after = try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int
         #expect(before == after)
     }
@@ -112,7 +112,7 @@ struct VaultTests {
     @Test func assignsUniqueTaskID() throws {
         let temp = try TempVault()
         // 1つ目の候補はファイル内に既にある
-        let vault = temp.vault(idGenerator: SequenceCandidates(["t8f3a", "tn3w1"]).generator)
+        let vault = temp.vault(idGenerator: SequenceCandidates(["mvq8f3ak", "tn3w1"]).generator)
         let located = try #require(try vault.tasks(in: project).first { $0.task.taskID == nil })
 
         let id = try vault.assignID(to: located)
@@ -126,7 +126,7 @@ struct VaultTests {
         let before = try temp.data(project)
         let vault = temp.vault()
         let located = try #require(try vault.tasks(in: project).first)
-        #expect(try vault.assignID(to: located) == "t8f3a")
+        #expect(try vault.assignID(to: located) == "mvq8f3ak")
         #expect(try temp.data(project) == before)
     }
 
@@ -166,7 +166,7 @@ struct VaultTests {
             + "- [ ] 外部で追加した行\n"
         try temp.writeExternally(project, external)
 
-        try vault.setScheduled(date("2026-11-25"), taskID: "t8f3a", in: project)
+        try vault.setScheduled(date("2026-11-25"), taskID: "mvq8f3ak", in: project)
 
         let after = try temp.text(project)
         #expect(after == external.replacingOccurrences(
@@ -180,12 +180,12 @@ struct VaultTests {
 
         let external = try temp.text(project)
             .split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { !$0.hasSuffix("^t8f3a") }
+            .filter { !$0.hasSuffix("🆔 mvq8f3ak") }
             .joined(separator: "\n")
         try temp.writeExternally(project, external)
 
-        #expect(throws: VaultError.taskNotFound(taskID: "t8f3a", path: project)) {
-            try vault.completeTask(taskID: "t8f3a", in: project)
+        #expect(throws: VaultError.taskNotFound(taskID: "mvq8f3ak", path: project)) {
+            try vault.completeTask(taskID: "mvq8f3ak", in: project)
         }
         #expect(try temp.text(project) == external)
     }
@@ -197,7 +197,7 @@ struct VaultTests {
         do {
             let temp = try TempVault()
             let vault = temp.vault()
-            try vault.completeTask(taskID: "t8f3a", in: project)
+            try vault.completeTask(taskID: "mvq8f3ak", in: project)
             try vault.appendToInbox(TaskItem(title: "確認"))
             for located in try vault.tasks(in: "Daily/2026-11-23.md") {
                 try vault.assignID(to: located)

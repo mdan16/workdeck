@@ -12,8 +12,8 @@ struct TaskIDTests {
     }
 
     @Test func retriesOnCollision() throws {
-        let candidates = SequenceCandidates(["t8f3a", "t8f3a", "tnew1"])
-        #expect(try candidates.generator.generate(avoiding: ["t8f3a"]) == "tnew1")
+        let candidates = SequenceCandidates(["mvq8f3ak", "mvq8f3ak", "tnew1"])
+        #expect(try candidates.generator.generate(avoiding: ["mvq8f3ak"]) == "tnew1")
     }
 
     @Test func givesUpEventually() {

@@ -28,7 +28,7 @@ struct WorkTimerTests {
         let clock = TestClock()  // 09:00
         let timer = timer(temp, clock)
 
-        let started = try timer.start(task(temp, "t8f3a"))
+        let started = try timer.start(task(temp, "mvq8f3ak"))
         #expect(started.session.title == "PROJ-123 ログイン修正")
         #expect(started.previous == nil)
         #expect(try timer.current() == started.session)
@@ -38,13 +38,13 @@ struct WorkTimerTests {
             Issue.record("記録されなかった")
             return
         }
-        #expect(entry.line(calendar: TempVault.calendar) == "- 09:00 - 09:25 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)")
+        #expect(entry.line(calendar: TempVault.calendar) == "- 09:00 - 09:25 [[Projects/demo-project|PROJ-123 ログイン修正]] (mvq8f3ak)")
         #expect(try timer.current() == nil)
 
         // 「## 作業時間」の既存の行の後ろに入り、他は変わらない
         #expect(try temp.text(daily) == before.replacingOccurrences(
             of: "- 09:30 - 10:00 確認枠\n",
-            with: "- 09:30 - 10:00 確認枠\n- 09:00 - 09:25 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)\n"))
+            with: "- 09:30 - 10:00 確認枠\n- 09:00 - 09:25 [[Projects/demo-project|PROJ-123 ログイン修正]] (mvq8f3ak)\n"))
     }
 
     @Test func switchingRecordsThePreviousTask() throws {
@@ -53,9 +53,9 @@ struct WorkTimerTests {
         let clock = TestClock()
         let timer = timer(temp, clock)
 
-        try timer.start(task(temp, "t8f3a"))
+        try timer.start(task(temp, "mvq8f3ak"))
         clock.advance(minutes: 30)
-        let switched = try timer.start(task(temp, "t2k9m"))
+        let switched = try timer.start(task(temp, "mvq2k9mb"))
         guard case .recorded = switched.previous else {
             Issue.record("切り替え前のタスクが記録されなかった")
             return
@@ -66,8 +66,8 @@ struct WorkTimerTests {
         let lines = try temp.text(daily).split(separator: "\n").filter { $0.hasPrefix("- 09:") }
         #expect(lines == [
             "- 09:30 - 10:00 確認枠",
-            "- 09:00 - 09:30 [[Projects/demo-project|PROJ-123 ログイン修正]] (t8f3a)",
-            "- 09:30 - 09:45 [[Projects/demo-project|Bさんの変更を確認]] (t2k9m)",
+            "- 09:00 - 09:30 [[Projects/demo-project|PROJ-123 ログイン修正]] (mvq8f3ak)",
+            "- 09:30 - 09:45 [[Projects/demo-project|Bさんの変更を確認]] (mvq2k9mb)",
         ])
     }
 
@@ -76,9 +76,9 @@ struct WorkTimerTests {
         try setUp(temp)
         let clock = TestClock()
         let timer = timer(temp, clock)
-        let first = try timer.start(task(temp, "t8f3a"))
+        let first = try timer.start(task(temp, "mvq8f3ak"))
         clock.advance(minutes: 5)
-        #expect(try timer.start(task(temp, "t8f3a")).session == first.session)
+        #expect(try timer.start(task(temp, "mvq8f3ak")).session == first.session)
     }
 
     @Test func shortSessionIsNotRecorded() throws {
@@ -87,7 +87,7 @@ struct WorkTimerTests {
         let before = try temp.data(daily)
         let clock = TestClock()
         let timer = timer(temp, clock)
-        try timer.start(task(temp, "t8f3a"))
+        try timer.start(task(temp, "mvq8f3ak"))
         clock.advance(minutes: 0.5)
         #expect(try timer.stop() == .tooShort)
         #expect(try temp.data(daily) == before)
@@ -101,9 +101,9 @@ struct WorkTimerTests {
         try setUp(temp)
         let clock = TestClock()
         let timer = timer(temp, clock)
-        try timer.start(task(temp, "t8f3a"))
+        try timer.start(task(temp, "mvq8f3ak"))
         clock.advance(minutes: 0.5)
-        #expect(try timer.start(task(temp, "t2k9m")).previous == .tooShort)
+        #expect(try timer.start(task(temp, "mvq2k9mb")).previous == .tooShort)
     }
 
     @Test func taskWithoutIDGetsOne() throws {
@@ -133,12 +133,12 @@ struct WorkTimerTests {
         try setUp(temp)
         let clock = TestClock()
         let timer = timer(temp, clock)
-        let running = try timer.start(task(temp, "t8f3a")).session
+        let running = try timer.start(task(temp, "mvq8f3ak")).session
 
         // 日付が変わり、翌日のデイリーノートはまだない
         clock.advance(minutes: 24 * 60)
         #expect(throws: WorkTimerError.dailyNoteMissing(path: "Daily/2026-11-24.md")) {
-            try timer.start(task(temp, "t2k9m"))
+            try timer.start(task(temp, "mvq2k9mb"))
         }
         #expect(try timer.current() == running)
     }
@@ -151,12 +151,12 @@ struct WorkTimerTests {
         try store.setMode(ModeState(mode: .meeting, since: clock.now()))
         let timer = timer(temp, clock)
         #expect(throws: WorkTimerError.inMeeting) {
-            try timer.start(task(temp, "t8f3a"))
+            try timer.start(task(temp, "mvq8f3ak"))
         }
         #expect(try timer.current() == nil)
 
         try store.setMode(ModeState(mode: .normal, since: clock.now()))
-        #expect(try timer.start(task(temp, "t8f3a")).session.taskID == "t8f3a")
+        #expect(try timer.start(task(temp, "mvq8f3ak")).session.taskID == "mvq8f3ak")
     }
 
     @Test func dailyNoteOnlyInICloudCounts() throws {
@@ -170,10 +170,10 @@ struct WorkTimerTests {
         let temp = try TempVault()
         try setUp(temp)
         let clock = TestClock()
-        try timer(temp, clock).start(task(temp, "t8f3a"))
+        try timer(temp, clock).start(task(temp, "mvq8f3ak"))
         // アプリを起動し直したつもりで、別のインスタンスから読む
         let session = try #require(try timer(temp, clock).current())
-        #expect(session.taskID == "t8f3a")
+        #expect(session.taskID == "mvq8f3ak")
         #expect(session.startedAt == TempVault.fixedNow)
     }
 }

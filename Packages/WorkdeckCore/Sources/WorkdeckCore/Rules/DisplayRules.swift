@@ -17,10 +17,13 @@ public enum DisplayRules {
         task.status == .open || task.status == .other("/")
     }
 
-    /// 「今日」：未完了で、予定日が今日以前のもの。
-    /// 自分で並べた順（`order`）を守り、並べていないものは末尾に、期限が近い順 → 予定日が古い順 → 作成日順で入れる。
+    /// 「今日」：未完了で、開始日 🛫・予定日 ⏳・期限 📅 のどれかが今日以前のもの。
+    /// 自分で並べた順（`order`）を守り、並べていないものは末尾に、期限が近い順 → 予定日が古い順 → 開始日が古い順 → 作成日順で入れる。
     public static func today(_ tasks: [LocatedTask], today: TaskDate, order: [String]) -> [LocatedTask] {
-        let candidates = tasks.filter { isOpen($0.task) && ($0.task.scheduled.map { $0 <= today } ?? false) }
+        let candidates = tasks.filter { located in
+            let task = located.task
+            return isOpen(task) && [task.start, task.scheduled, task.due].contains { $0.map { $0 <= today } ?? false }
+        }
         let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
 
         let ordered = candidates
@@ -32,12 +35,28 @@ public enum DisplayRules {
             .sorted { a, b in
                 let x = a.element.task, y = b.element.task
                 if x.due != y.due { return (x.due ?? .distantFuture) < (y.due ?? .distantFuture) }
-                if x.scheduled != y.scheduled { return x.scheduled! < y.scheduled! }
+                if x.scheduled != y.scheduled { return (x.scheduled ?? .distantFuture) < (y.scheduled ?? .distantFuture) }
+                if x.start != y.start { return (x.start ?? .distantFuture) < (y.start ?? .distantFuture) }
                 if x.created != y.created { return (x.created ?? .distantFuture) < (y.created ?? .distantFuture) }
                 return a.offset < b.offset
             }
             .map(\.element)
         return ordered + unordered
+    }
+
+    /// 「今日」の行に付ける目印。期限が過ぎていれば「期限切れ◯日」、そうでなければ「◯日持ち越し」。
+    public static func todayBadge(_ task: TaskItem, today: TaskDate) -> String? {
+        if let days = overdueDays(task, today: today) {
+            return "期限切れ\(days)日"
+        }
+        return carryOverDays(task, today: today).map { "\($0)日持ち越し" }
+    }
+
+    /// 期限 📅 が過ぎていれば、過ぎた日数（期限の翌日が1日）。
+    public static func overdueDays(_ task: TaskItem, today: TaskDate) -> Int? {
+        guard let due = task.due else { return nil }
+        let days = today.days(since: due)
+        return days > 0 ? days : nil
     }
 
     /// 予定日から2日以上たっていれば、その日数。

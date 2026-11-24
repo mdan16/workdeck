@@ -93,6 +93,11 @@ public struct TaskItem: Equatable, Sendable {
         return nil
     }
 
+    public var start: TaskDate? {
+        get { date(.start) }
+        set { setDate(.start, newValue) }
+    }
+
     public var scheduled: TaskDate? {
         get { date(.scheduled) }
         set { setDate(.scheduled, newValue) }

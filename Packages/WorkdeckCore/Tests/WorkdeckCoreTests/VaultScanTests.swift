@@ -49,7 +49,7 @@ struct StateStoreTimerTests {
         let temp = try TempVault()
         let store = StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone)
         try store.setCheck(taskID: "t1", due: TempVault.fixedNow)
-        let session = TimerSession(taskID: "t8f3a", path: "Projects/demo-project.md", title: "x", startedAt: TempVault.fixedNow + 12)
+        let session = TimerSession(taskID: "mvq8f3ak", path: "Projects/demo-project.md", title: "x", startedAt: TempVault.fixedNow + 12)
         try store.setTimer(session)
         #expect(try store.timer() == session)
         #expect(try store.checks() == ["t1": TempVault.fixedNow])

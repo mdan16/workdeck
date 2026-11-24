@@ -83,7 +83,7 @@ struct BoardView: View {
                 Text("予定日が今日のタスクはありません").foregroundStyle(.secondary)
             }
             ForEach(board.todayShown, id: \.rawLine) { task in
-                taskRow(task, badge: DisplayRules.carryOverDays(task.task, today: board.today).map { "\($0)日持ち越し" })
+                taskRow(task, badge: DisplayRules.todayBadge(task.task, today: board.today))
             }
             if today.count > board.todayShown.count {
                 Text("ほか\(today.count - DisplayRules.todayLimit)件").foregroundStyle(.secondary)

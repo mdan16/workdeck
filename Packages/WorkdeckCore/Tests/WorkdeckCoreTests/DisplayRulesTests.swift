@@ -41,6 +41,36 @@ struct DisplayRulesTests {
         #expect(DisplayRules.carryOverDays(TaskItem(line: "- [ ] a")!, today: today) == nil)
     }
 
+    @Test func todayIncludesStartAndDue() {
+        let tasks = [
+            located("- [ ] 開始日が今日 🛫 2026-11-23"),
+            located("- [ ] 開始日が明日 🛫 2026-11-24"),
+            located("- [ ] 期限切れ 📅 2026-11-20"),
+            located("- [ ] 期限が今日 📅 2026-11-23"),
+            located("- [ ] 期限が明日 📅 2026-11-24"),
+            located("- [ ] 予定日が明日で開始日が昨日 ⏳ 2026-11-24 🛫 2026-11-22"),
+            located("- [x] 済み 🛫 2026-11-20 📅 2026-11-20"),
+        ]
+        let titles = DisplayRules.today(tasks, today: today, order: []).map(\.task.title)
+        #expect(titles == [
+            // 期限が近い順
+            "期限切れ", "期限が今日",
+            // 期限なし：予定日が古い順 → 予定日なしは開始日が古い順
+            "予定日が明日で開始日が昨日", "開始日が今日",
+        ])
+    }
+
+    @Test func todayBadge() {
+        #expect(DisplayRules.todayBadge(TaskItem(line: "- [ ] a 📅 2026-11-20")!, today: today) == "期限切れ3日")
+        #expect(DisplayRules.todayBadge(TaskItem(line: "- [ ] a 📅 2026-11-22")!, today: today) == "期限切れ1日")
+        #expect(DisplayRules.todayBadge(TaskItem(line: "- [ ] a 📅 2026-11-23")!, today: today) == nil)
+        // 期限切れなら持ち越しの代わりに出す
+        #expect(DisplayRules.todayBadge(TaskItem(line: "- [ ] a ⏳ 2026-11-10 📅 2026-11-22")!, today: today) == "期限切れ1日")
+        #expect(DisplayRules.todayBadge(TaskItem(line: "- [ ] a ⏳ 2026-11-10 📅 2026-11-30")!, today: today) == "13日持ち越し")
+        // 開始日だけでは持ち越しにしない
+        #expect(DisplayRules.todayBadge(TaskItem(line: "- [ ] a 🛫 2026-11-10")!, today: today) == nil)
+    }
+
     @Test func dueChecksOldestFirst() {
         let now = TempVault.fixedNow
         let tasks = [
