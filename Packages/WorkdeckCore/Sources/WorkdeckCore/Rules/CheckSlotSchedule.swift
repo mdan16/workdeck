@@ -46,6 +46,26 @@ public struct CheckSlotSchedule: Equatable, Sendable {
         self.times = Array(Set(times)).sorted()
     }
 
+    /// `10:00, 13:00, 15:00` のような文字列から作る。区切りは「,」「、」と空白。読めなければ nil。
+    public init?(text: String) {
+        let parts = text.split { $0 == "," || $0 == "、" || $0.isWhitespace }
+        var times: [Time] = []
+        for part in parts {
+            let pieces = part.replacingOccurrences(of: "：", with: ":").split(separator: ":")
+            guard pieces.count == 2, let hour = Int(pieces[0]), let minute = Int(pieces[1]),
+                  (0..<24).contains(hour), (0..<60).contains(minute)
+            else { return nil }
+            times.append(Time(hour: hour, minute: minute))
+        }
+        guard !times.isEmpty else { return nil }
+        self.init(times: times)
+    }
+
+    /// `10:00, 13:00` の形の文字列。
+    public var text: String {
+        times.map { String(format: "%d:%02d", $0.hour, $0.minute) }.joined(separator: ", ")
+    }
+
     /// 選び方に対応する確認の時刻。
     /// - 次の枠：今より後の、今日の最初の枠。なければ明日の最初の枠
     /// - 午後の枠：今より後の、今日の12時以降の最初の枠。なければ明日の12時以降の最初の枠

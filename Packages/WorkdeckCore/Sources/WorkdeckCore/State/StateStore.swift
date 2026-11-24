@@ -5,6 +5,18 @@ public enum StateStoreError: Error, Equatable, Sendable {
     case invalidJSON
 }
 
+/// 返信確認1件。
+public struct ReplyCheck: Equatable, Sendable {
+    public var due: Date
+    /// 続けて「まだ」にした回数。
+    public var postponed: Int
+
+    public init(due: Date, postponed: Int = 0) {
+        self.due = due
+        self.postponed = postponed
+    }
+}
+
 /// 計測中のタイマー。アプリを終了しても続けられるよう state.json に置く。
 public struct TimerSession: Equatable, Sendable {
     public var taskID: String
@@ -50,11 +62,40 @@ public struct StateStore: Sendable {
         try checks()[taskID]
     }
 
-    /// すべての返信確認の時刻（ブロックID → 時刻）。
+    /// すべての返信確認の時刻（タスクの ID → 時刻）。
     public func checks() throws -> [String: Date] {
+        try replyChecks().mapValues(\.due)
+    }
+
+    /// すべての返信確認（タスクの ID → 時刻と「まだ」の回数）。
+    public func replyChecks() throws -> [String: ReplyCheck] {
         let checks = try read()["checks"] as? [String: Any] ?? [:]
-        return checks.compactMapValues { entry in
-            ((entry as? [String: Any])?["due"] as? String).flatMap { formatter.date(from: $0) }
+        return checks.compactMapValues { value in
+            guard let entry = value as? [String: Any],
+                  let due = (entry["due"] as? String).flatMap({ formatter.date(from: $0) })
+            else { return nil }
+            return ReplyCheck(due: due, postponed: entry["postponed"] as? Int ?? 0)
+        }
+    }
+
+    /// 「まだ」：次の枠へ送り、続けて「まだ」にした回数を1つ増やす。
+    public func postponeCheck(taskID: String, to due: Date) throws {
+        try update { root in
+            var checks = root["checks"] as? [String: Any] ?? [:]
+            var entry = checks[taskID] as? [String: Any] ?? [:]
+            entry["due"] = formatter.string(from: due)
+            entry["postponed"] = (entry["postponed"] as? Int ?? 0) + 1
+            checks[taskID] = entry
+            root["checks"] = checks
+        }
+    }
+
+    /// 返信確認を終える。
+    public func removeCheck(taskID: String) throws {
+        try update { root in
+            var checks = root["checks"] as? [String: Any] ?? [:]
+            checks[taskID] = nil
+            root["checks"] = checks
         }
     }
 

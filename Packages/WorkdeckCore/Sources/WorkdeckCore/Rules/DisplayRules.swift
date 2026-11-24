@@ -2,8 +2,22 @@ import Foundation
 
 /// 時刻が来た返信確認。
 public struct DueCheck: Equatable, Sendable {
+    /// 「まだ」がこの回数続いたら、催促を提案する。
+    public static let reminderThreshold = 2
+
     public var task: LocatedTask
     public var due: Date
+    public var postponed: Int
+
+    /// 催促を提案するか。
+    public var suggestsReminder: Bool {
+        postponed >= Self.reminderThreshold
+    }
+
+    /// 催促に使うチャットのリンク。
+    public var chatLink: Link? {
+        task.task.links.first { ChatLink.link(from: $0.url) != nil } ?? task.task.links.first
+    }
 }
 
 /// どのタスクをどの順で見せるか。
@@ -67,12 +81,17 @@ public enum DisplayRules {
     }
 
     /// 時刻が来た返信確認を、古い順に。
-    public static func dueChecks(_ tasks: [LocatedTask], checks: [String: Date], now: Date) -> [DueCheck] {
+    public static func dueChecks(_ tasks: [LocatedTask], checks: [String: ReplyCheck], now: Date) -> [DueCheck] {
         tasks.compactMap { located in
-            guard isOpen(located.task), let id = located.task.taskID, let due = checks[id], due <= now else { return nil }
-            return DueCheck(task: located, due: due)
+            guard isOpen(located.task), let id = located.task.taskID, let check = checks[id], check.due <= now else { return nil }
+            return DueCheck(task: located, due: check.due, postponed: check.postponed)
         }
         .sorted { $0.due < $1.due }
+    }
+
+    /// 浮上させる返信確認。集中・会議モードの間は、そのモードが終わるまで待つ。
+    public static func surfacedChecks(_ tasks: [LocatedTask], checks: [String: ReplyCheck], now: Date, mode: WorkMode) -> [DueCheck] {
+        mode.holdsReplyChecks ? [] : dueChecks(tasks, checks: checks, now: now)
     }
 
     /// `#待ち` の付いた未完了のタスク。

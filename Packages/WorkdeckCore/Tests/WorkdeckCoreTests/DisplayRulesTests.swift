@@ -76,7 +76,7 @@ struct DisplayRulesTests {
         let tasks = [
             located("- [ ] 新しい ^a"), located("- [ ] 古い ^b"), located("- [ ] まだ ^c"), located("- [x] 済み ^d"),
         ]
-        let checks = ["a": now - 60, "b": now - 3600, "c": now + 60, "d": now - 60]
+        let checks = ["a": now - 60, "b": now - 3600, "c": now + 60, "d": now - 60].mapValues { ReplyCheck(due: $0) }
         #expect(DisplayRules.dueChecks(tasks, checks: checks, now: now).map(\.task.task.title) == ["古い", "新しい"])
     }
 

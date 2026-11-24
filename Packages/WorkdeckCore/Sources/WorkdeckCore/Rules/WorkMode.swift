@@ -16,6 +16,11 @@ public enum WorkMode: String, CaseIterable, Sendable {
         }
     }
 
+    /// 時刻が来た返信確認を、このモードが終わるまで浮上させないか。
+    public var holdsReplyChecks: Bool {
+        self == .focus || self == .meeting
+    }
+
     /// 集中モードのカウントダウン。
     public static let focusDuration: TimeInterval = 50 * 60
 }

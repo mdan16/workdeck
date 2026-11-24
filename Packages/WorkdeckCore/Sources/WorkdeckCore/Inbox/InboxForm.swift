@@ -36,6 +36,12 @@ public struct InboxForm: Equatable, Sendable {
 
     public init() {}
 
+    /// タイトルとリンクを入れた入力欄（返信確認から新しいタスクを作るときなど）。
+    public init(title: String, link: Link?) {
+        self.title = title
+        self.link = link
+    }
+
     /// クリップボードの候補を入れた、まっさらな入力欄。
     public init(suggestion: ClipboardSuggestion?) {
         switch suggestion {
