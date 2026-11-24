@@ -23,6 +23,22 @@ struct SettingsView: View {
                 get: { controller.settings.showMiniWindow },
                 set: { controller.setMiniWindowVisible($0) }
             ))
+            Section {
+                TextField("集中モードにしたとき", text: Binding(
+                    get: { controller.settings.focusOnShortcut },
+                    set: { controller.settings.focusOnShortcut = $0 }
+                ), prompt: Text("例：集中モードをオン"))
+                TextField("集中モードを終えたとき", text: Binding(
+                    get: { controller.settings.focusOffShortcut },
+                    set: { controller.settings.focusOffShortcut = $0 }
+                ), prompt: Text("例：集中モードをオフ"))
+            } header: {
+                Text("実行するショートカット")
+            } footer: {
+                Text("ショートカットアプリで作ったショートカットの名前。macOS の集中モードの切り替えに使います。空なら何もしません。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Picker("小窓の位置", selection: Binding(
                 get: { controller.settings.miniWindowCorner },
                 set: { controller.setMiniWindowCorner($0) }

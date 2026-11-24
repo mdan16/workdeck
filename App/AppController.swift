@@ -9,24 +9,32 @@ final class AppController {
     let clock: any WorkdeckClock = SystemClock()
     let settings = AppSettings()
     @ObservationIgnored private(set) lazy var clipboard = ClipboardWatcher(clock: clock)
-    @ObservationIgnored private(set) lazy var inboxPanel = InboxPanelController(
-        settings: settings, clipboard: clipboard, clock: clock
-    ) { [weak self] in
-        self?.chooseVault()
-    }
     let timer: TimerController
-    @ObservationIgnored private(set) lazy var taskPicker = TaskPickerController(settings: settings, timer: timer, clock: clock)
+    let mode: ModeController
+    @ObservationIgnored private(set) lazy var board = BoardModel(settings: settings, mode: mode, timer: timer, clock: clock)
+    @ObservationIgnored private(set) lazy var inboxPanel = InboxPanelController(
+        settings: settings, clipboard: clipboard, clock: clock, board: board,
+        chooseVault: { [weak self] in self?.chooseVault() },
+        pickTask: { [weak self] in self?.taskPicker.show() }
+    )
+    @ObservationIgnored private(set) lazy var taskPicker = Pickers.task(settings: settings, timer: timer, clock: clock)
+    @ObservationIgnored private(set) lazy var meetingNotePicker = Pickers.meetingNote(settings: settings, mode: mode)
     @ObservationIgnored private(set) lazy var miniWindow = MiniWindowController(
         settings: settings,
         timer: timer,
+        mode: mode,
         openInbox: { [weak self] in self?.inboxPanel.show() },
         pickTask: { [weak self] in self?.taskPicker.show() }
     )
+    @ObservationIgnored private(set) lazy var nudge = NudgeController(mode: mode, clock: clock) { [weak self] in
+        self?.inboxPanel.show()
+    }
 
     @ObservationIgnored private(set) lazy var settingsWindow = SettingsWindowController(controller: self)
 
     init() {
         timer = TimerController(settings: settings, clock: clock)
+        mode = ModeController(settings: settings, timer: timer, clock: clock)
     }
 
     /// 起動時にショートカットを登録できたか。
@@ -39,7 +47,20 @@ final class AppController {
         }
         shortcutRegistered = HotKeyCenter.shared.register(settings.shortcut)
         timer.start()
+        mode.onChooseMeetingNote = { [weak self] in self?.meetingNotePicker.show() }
+        mode.onNeedsTask = { [weak self] in self?.taskPicker.show() }
+        mode.onFocusEnded = { [weak self] in
+            guard let self else { return }
+            nudge.show("集中の50分が終わりました", actions: [
+                NudgeController.Action(title: "通常に戻る") { [weak self] in
+                    self?.nudge.hide()
+                    self?.mode.select(.normal)
+                },
+            ])
+        }
+        mode.load()
         miniWindow.start()
+        nudge.start()
     }
 
     func setMiniWindowVisible(_ visible: Bool) {
@@ -84,6 +105,7 @@ final class AppController {
         if panel.runModal() == .OK, let url = panel.url {
             settings.vaultURL = url
             timer.reload()
+            mode.load()
         }
     }
 }

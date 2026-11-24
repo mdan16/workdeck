@@ -10,18 +10,23 @@ final class InboxPanelController {
     private let clipboard: ClipboardWatcher
     private let clock: any WorkdeckClock
     private let chooseVault: () -> Void
+    private let pickTask: () -> Void
     let model: InboxPanelModel
 
     private var panel: InputPanel?
     private var keyMonitor: Any?
     private var closeTask: Task<Void, Never>?
 
-    init(settings: AppSettings, clipboard: ClipboardWatcher, clock: any WorkdeckClock, chooseVault: @escaping () -> Void) {
+    init(
+        settings: AppSettings, clipboard: ClipboardWatcher, clock: any WorkdeckClock, board: BoardModel,
+        chooseVault: @escaping () -> Void, pickTask: @escaping () -> Void
+    ) {
         self.settings = settings
         self.clipboard = clipboard
         self.clock = clock
         self.chooseVault = chooseVault
-        model = InboxPanelModel(clock: clock)
+        self.pickTask = pickTask
+        model = InboxPanelModel(clock: clock, board: board)
     }
 
     var isVisible: Bool {
@@ -38,6 +43,7 @@ final class InboxPanelController {
             ClipboardSuggestion.make(text: $0.text, copiedAt: $0.copiedAt, now: clock.now())
         }
         model.reset(form: InboxForm(suggestion: suggestion), needsVault: settings.vaultURL == nil)
+        model.board.reload()
 
         let panel = self.panel ?? makePanel()
         position(panel)
@@ -92,6 +98,11 @@ final class InboxPanelController {
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command) {
+            // ⌘1〜⌘4 でモードを切り替える
+            if let digit = event.charactersIgnoringModifiers.flatMap(Int.init), (1...WorkMode.allCases.count).contains(digit) {
+                model.board.mode.select(WorkMode.allCases[digit - 1])
+                return true
+            }
             return panel.performEditCommand(event)
         }
 
@@ -107,13 +118,25 @@ final class InboxPanelController {
             return true
         }
 
+        if keyCode == kVK_Tab {
+            model.moveFocus(backward: flags.contains(.shift))
+            applyFocus()
+            return true
+        }
+        switch model.focus {
+        case .board:
+            return handleBoard(keyCode, option: flags.contains(.option))
+        case .nextStep:
+            guard keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter else { return false }
+            model.board.saveNextStep()
+            return true
+        case .form:
+            break
+        }
+
         switch keyCode {
         case kVK_Return, kVK_ANSI_KeypadEnter:
             save()
-            return true
-        case kVK_Tab:
-            model.form.moveFocus(backward: flags.contains(.shift))
-            applyFocus()
             return true
         case kVK_LeftArrow, kVK_RightArrow:
             guard model.form.focus == .kind || model.form.focus == .slot else { return false }
@@ -129,10 +152,35 @@ final class InboxPanelController {
         }
     }
 
+    /// 一覧で ↑↓ を選び、⌥↑↓ で「今日」の順番を変え、Enter で計測を始める。
+    private func handleBoard(_ keyCode: Int, option: Bool) -> Bool {
+        let board = model.board
+        switch keyCode {
+        case kVK_UpArrow, kVK_DownArrow:
+            let offset = keyCode == kVK_UpArrow ? -1 : 1
+            option ? board.moveSelectedToday(by: offset) : board.moveSelection(by: offset)
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            guard let task = board.selected else { return true }
+            Task {
+                if let error = await board.timer.begin(task) {
+                    model.status = .error(error)
+                } else {
+                    close()
+                }
+            }
+        default:
+            return false
+        }
+        return true
+    }
+
     private func applyFocus() {
-        if model.form.focus == .title {
+        switch model.focus {
+        case .form(.title):
             model.titleFocusRequest += 1
-        } else {
+        case .nextStep:
+            model.nextStepFocusRequest += 1
+        case .form, .board:
             panel?.makeFirstResponder(nil)
         }
     }
@@ -170,6 +218,12 @@ final class InboxPanelController {
             DispatchQueue.main.async {
                 self?.resize(height: height)
             }
+        } pickTask: { [weak self] in
+            self?.close()
+            self?.pickTask()
+        } chooseMeetingNote: { [weak self] in
+            self?.close()
+            self?.model.board.mode.select(.meeting)
         }
         // NSHostingController にウィンドウの大きさを任せると、リンクの札の更新でレイアウトが
         // 再帰して落ちるため、大きさは resize(height:) で自前で合わせる

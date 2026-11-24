@@ -2,45 +2,70 @@ import AppKit
 import Carbon.HIToolbox
 import Observation
 import SwiftUI
-import WorkdeckCore
 
-@MainActor
-@Observable
-final class TaskPickerModel {
-    var query = ""
-    var tasks: [LocatedTask] = []
-    var selection = 0
-    var loading = false
-    var message: String?
-    /// 計測を始められなかった理由。
-    var error: String?
-    var queryFocusRequest = 0
+/// 一覧の1行の見た目。
+/// 一覧を読めなかったときに、そのままパネルに出す文言。
+struct PickerMessage: Error, CustomStringConvertible {
+    var description: String
 
-    let clock: any WorkdeckClock
-
-    init(clock: any WorkdeckClock) {
-        self.clock = clock
-    }
-
-    var candidates: [LocatedTask] {
-        TaskPicker.candidates(from: tasks, today: TaskDate(date: clock.now(), calendar: .current), query: query)
+    init(_ description: String) {
+        self.description = description
     }
 }
 
-/// 計測するタスクを選ぶパネル。文字で絞り込み、↑↓で選んでEnterで計測を始める。
+struct PickerRow {
+    var title: String
+    /// 右側に薄く出す補足（予定日やノート名など）。
+    var detail: String = ""
+}
+
 @MainActor
-final class TaskPickerController {
-    private let settings: AppSettings
-    private let timer: TimerController
-    let model: TaskPickerModel
+@Observable
+final class ListPickerModel<Item> {
+    var query = ""
+    var items: [Item] = []
+    var selection = 0
+    var loading = false
+    var message: String?
+    /// 選んだあとに失敗した理由。
+    var error: String?
+    var queryFocusRequest = 0
+
+    @ObservationIgnored let filter: ([Item], String) -> [Item]
+
+    init(filter: @escaping ([Item], String) -> [Item]) {
+        self.filter = filter
+    }
+
+    var candidates: [Item] {
+        filter(items, query)
+    }
+}
+
+/// 文字で絞り込み、↑↓で選んでEnterで決める一覧のパネル（計測するタスク、会議メモなど）。
+@MainActor
+final class ListPickerController<Item: Sendable> {
+    struct Configuration {
+        var placeholder: String
+        var hint: String
+        var emptyText: String
+        /// 一覧を読む。失敗したら、その理由をパネルに出す。
+        var load: @MainActor () async throws -> [Item]
+        var row: (Item) -> PickerRow
+        var filter: ([Item], String) -> [Item]
+        /// 選んだときの処理。失敗したら理由を返し、パネルは開いたままにする。
+        var choose: @MainActor (Item) async -> String?
+    }
+
+    private let configuration: Configuration
+    let model: ListPickerModel<Item>
 
     private var panel: InputPanel?
     private var keyMonitor: Any?
 
-    init(settings: AppSettings, timer: TimerController, clock: any WorkdeckClock) {
-        self.settings = settings
-        self.timer = timer
-        model = TaskPickerModel(clock: clock)
+    init(_ configuration: Configuration) {
+        self.configuration = configuration
+        model = ListPickerModel(filter: configuration.filter)
     }
 
     func show() {
@@ -62,32 +87,25 @@ final class TaskPickerController {
     }
 
     private func load() {
-        guard let root = settings.vaultURL else {
-            model.tasks = []
-            model.message = "Vaultのフォルダが未設定です"
-            return
-        }
         model.loading = true
-        let clock = model.clock
         Task {
-            let result = await Task.detached { Result { try Vault(root: root, clock: clock).allTasks() } }.value
-            model.loading = false
-            switch result {
-            case .success(let tasks):
-                model.tasks = tasks
-            case .failure(let error):
-                model.message = "読み込めませんでした（\(error)）"
+            do {
+                model.items = try await configuration.load()
+            } catch {
+                model.items = []
+                model.message = "\(error)"
             }
+            model.loading = false
         }
     }
 
-    private func choose() {
+    private func choose(_ index: Int) {
         let candidates = model.candidates
-        guard candidates.indices.contains(model.selection) else { return }
-        let task = candidates[model.selection]
+        guard candidates.indices.contains(index) else { return }
+        model.selection = index
         model.error = nil
         Task {
-            if let error = await timer.begin(task) {
+            if let error = await configuration.choose(candidates[index]) {
                 model.error = error
             } else {
                 close()
@@ -107,7 +125,7 @@ final class TaskPickerController {
         case kVK_Escape:
             close()
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            choose()
+            choose(model.selection)
         case kVK_DownArrow:
             model.selection = min(model.selection + 1, max(count - 1, 0))
         case kVK_UpArrow:
@@ -139,14 +157,14 @@ final class TaskPickerController {
 
     private func makePanel() -> InputPanel {
         let panel = InputPanel()
+        let view = ListPickerView(model: model, configuration: configuration) { [weak self] index in
+            self?.choose(index)
+        }
         // 大きさは固定にする（中身に合わせて変えると、レイアウトが再帰して落ちることがある）
-        let hosting = NSHostingController(rootView: TaskPickerView(model: model) { [weak self] index in
-            self?.model.selection = index
-            self?.choose()
-        })
+        let hosting = NSHostingController(rootView: view)
         hosting.sizingOptions = []
         panel.contentViewController = hosting
-        panel.setContentSize(NSSize(width: 520, height: TaskPickerView.height))
+        panel.setContentSize(NSSize(width: 520, height: ListPickerView<Item>.height))
         panel.onResignKey = { [weak self] in
             MainActor.assumeIsolated { self?.close() }
         }
@@ -162,10 +180,11 @@ final class TaskPickerController {
     }
 }
 
-struct TaskPickerView: View {
-    static let height: CGFloat = 380
+struct ListPickerView<Item: Sendable>: View {
+    static var height: CGFloat { 380 }
 
-    @Bindable var model: TaskPickerModel
+    @Bindable var model: ListPickerModel<Item>
+    let configuration: ListPickerController<Item>.Configuration
     var choose: (Int) -> Void
 
     @FocusState private var queryFocused: Bool
@@ -173,7 +192,7 @@ struct TaskPickerView: View {
     var body: some View {
         let candidates = model.candidates
         VStack(alignment: .leading, spacing: 8) {
-            TextField("計測するタスクを探す", text: $model.query)
+            TextField(configuration.placeholder, text: $model.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 20))
                 .focused($queryFocused)
@@ -184,18 +203,18 @@ struct TaskPickerView: View {
             if let message = model.message {
                 Text(message).foregroundStyle(.secondary)
                 Spacer()
-            } else if model.loading && model.tasks.isEmpty {
+            } else if model.loading && model.items.isEmpty {
                 Text("読み込み中…").foregroundStyle(.secondary)
                 Spacer()
             } else if candidates.isEmpty {
-                Text("タスクが見つかりません").foregroundStyle(.secondary)
+                Text(configuration.emptyText).foregroundStyle(.secondary)
                 Spacer()
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 2) {
-                            ForEach(Array(candidates.enumerated()), id: \.offset) { index, located in
-                                row(located, selected: index == model.selection)
+                            ForEach(Array(candidates.enumerated()), id: \.offset) { index, item in
+                                row(configuration.row(item), selected: index == model.selection)
                                     .id(index)
                                     .contentShape(Rectangle())
                                     .onTapGesture { choose(index) }
@@ -207,13 +226,9 @@ struct TaskPickerView: View {
             }
 
             if let error = model.error {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                Text(error).font(.caption).foregroundStyle(.red)
             } else {
-                Text("↑↓で選ぶ　Enterで計測を始める　Escで閉じる")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(configuration.hint).font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -223,16 +238,11 @@ struct TaskPickerView: View {
         .onChange(of: model.queryFocusRequest) { queryFocused = true }
     }
 
-    private func row(_ located: LocatedTask, selected: Bool) -> some View {
+    private func row(_ row: PickerRow, selected: Bool) -> some View {
         HStack {
-            Text(located.task.title).lineLimit(1)
+            Text(row.title).lineLimit(1)
             Spacer()
-            if let scheduled = located.task.scheduled {
-                Text("⏳ \(scheduled)").foregroundStyle(.secondary)
-            }
-            Text(located.path.split(separator: "/").last.map { String($0.dropLast(3)) } ?? "")
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            Text(row.detail).foregroundStyle(.secondary).lineLimit(1)
         }
         .font(.callout)
         .padding(.horizontal, 8)

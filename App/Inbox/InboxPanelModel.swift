@@ -12,21 +12,64 @@ final class InboxPanelModel {
         case saved
     }
 
+    /// パネル内でキー入力を受ける場所。受け箱の入力欄の中は `form.focus` が決める。
+    enum Field: Equatable {
+        case form(InboxForm.Field)
+        /// モードごとのタスクの一覧（↑↓で選ぶ）
+        case board
+        /// 集中モードの「次の1手」
+        case nextStep
+    }
+
     var form = InboxForm()
+    /// 一覧か「次の1手」にいるとき。nil なら受け箱の入力欄。
+    var boardFocus: Field?
+    var nextStepFocusRequest = 0
     var status: Status = .none
     var needsVault = false
     /// 増えるたびにタイトル欄へフォーカスを移す。
     var titleFocusRequest = 0
 
     let clock: any WorkdeckClock
+    let board: BoardModel
 
-    init(clock: any WorkdeckClock) {
+    init(clock: any WorkdeckClock, board: BoardModel) {
         self.clock = clock
+        self.board = board
+    }
+
+    var focus: Field {
+        boardFocus ?? .form(form.focus)
+    }
+
+    /// Tab で巡る順番。一覧は選べるタスクがあるとき、「次の1手」は集中モードで計測中のときだけ入る。
+    var focusOrder: [Field] {
+        var order = form.focusOrder.map(Field.form)
+        if !needsVault, !board.selectable.isEmpty {
+            order.append(.board)
+        }
+        if !needsVault, board.mode.mode == .focus, board.timer.session != nil {
+            order.append(.nextStep)
+        }
+        return order
+    }
+
+    func moveFocus(backward: Bool) {
+        let order = focusOrder
+        let index = order.firstIndex(of: focus) ?? 0
+        let next = order[(index + (backward ? order.count - 1 : 1)) % order.count]
+        if case .form(let field) = next {
+            boardFocus = nil
+            form.setFocus(field)
+        } else {
+            boardFocus = next
+        }
     }
 
     func reset(form: InboxForm, needsVault: Bool) {
         self.form = form
         self.needsVault = needsVault
+        boardFocus = nil
         status = .none
     }
 }

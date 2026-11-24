@@ -6,8 +6,11 @@ struct InboxPanelView: View {
     var chooseVault: () -> Void
     /// 中身の高さが変わったとき。パネルの大きさを合わせるのに使う。
     var onHeightChange: (CGFloat) -> Void
+    var pickTask: () -> Void
+    var chooseMeetingNote: () -> Void
 
     @FocusState private var titleFocused: Bool
+    @FocusState private var nextStepFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,6 +18,15 @@ struct InboxPanelView: View {
                 vaultPrompt
             } else {
                 form
+                Divider()
+                ModeBar(mode: model.board.mode)
+                BoardView(
+                    board: model.board,
+                    focused: model.focus == .board,
+                    nextStepFocused: $nextStepFocused,
+                    pickTask: pickTask,
+                    chooseMeetingNote: chooseMeetingNote
+                )
             }
         }
         .padding(.horizontal, 18)
@@ -31,7 +43,16 @@ struct InboxPanelView: View {
         }
         .onChange(of: titleFocused) {
             if titleFocused {
+                model.boardFocus = nil
                 model.form.setFocus(.title)
+            }
+        }
+        .onChange(of: model.nextStepFocusRequest) {
+            nextStepFocused = true
+        }
+        .onChange(of: nextStepFocused) {
+            if nextStepFocused {
+                model.boardFocus = .nextStep
             }
         }
     }
@@ -65,18 +86,31 @@ struct InboxPanelView: View {
         ChoiceRow(
             options: InboxKind.allCases.map { ($0, $0.label) },
             selection: model.form.kind,
-            isFocused: model.form.focus == .kind
+            isFocused: model.focus == .form(.kind)
         ) { model.form.kind = $0 }
 
         if model.form.kind == .awaitingReply {
             ChoiceRow(
                 options: CheckSlotChoice.allCases.map { ($0, $0.label) },
                 selection: model.form.slot,
-                isFocused: model.form.focus == .slot
+                isFocused: model.focus == .form(.slot)
             ) { model.form.slot = $0 }
         }
 
         footer
+    }
+
+    private var hint: String {
+        switch model.focus {
+        case .board:
+            model.board.mode.mode == .normal
+                ? "↑↓で選ぶ　⌥↑↓で今日の順番を変える　Enterで計測　Escで閉じる"
+                : "↑↓で選ぶ　Enterで計測　Escで閉じる"
+        case .nextStep:
+            "Enterで次の1手を保存　Tabで移動　Escで閉じる"
+        case .form:
+            "Enterで保存　Tabで移動　⌘1〜4でモード　Escで閉じる"
+        }
     }
 
     private func linkChip(_ link: WorkdeckCore.Link) -> some View {
@@ -104,14 +138,14 @@ struct InboxPanelView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Capsule().fill(Color.secondary.opacity(0.15)))
-        .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: model.form.focus == .link ? 2 : 0))
+        .overlay(Capsule().strokeBorder(Color.accentColor, lineWidth: model.focus == .form(.link) ? 2 : 0))
     }
 
     private var footer: some View {
         HStack {
             switch model.status {
             case .none, .saving:
-                Text("Enterで保存　Tabで移動　Escで閉じる")
+                Text(hint)
                     .foregroundStyle(.secondary)
             case .error(let message):
                 Text(message)

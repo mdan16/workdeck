@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WorkdeckCore
 
 @main
 struct WorkdeckApp: App {
@@ -41,6 +42,13 @@ private struct MenuContent: View {
         if let session = controller.timer.session {
             Button("タイマーを止める（\(session.title)）") {
                 controller.timer.stop()
+            }
+        }
+        Menu("モード：\(controller.mode.mode.label)") {
+            ForEach(WorkMode.allCases, id: \.self) { item in
+                Button(item == controller.mode.mode ? "✓ \(item.label)" : item.label) {
+                    controller.mode.select(item)
+                }
             }
         }
         Toggle("小窓を表示", isOn: Binding(

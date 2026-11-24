@@ -10,6 +10,8 @@ final class AppSettings {
         static let shortcut = "inboxShortcut"
         static let showMiniWindow = "showMiniWindow"
         static let miniWindowCorner = "miniWindowCorner"
+        static let focusOnShortcut = "focusOnShortcut"
+        static let focusOffShortcut = "focusOffShortcut"
     }
 
     private let defaults: UserDefaults
@@ -30,6 +32,16 @@ final class AppSettings {
         didSet { defaults.set(miniWindowCorner.rawValue, forKey: Key.miniWindowCorner) }
     }
 
+    /// 集中モードにしたときに実行する、ショートカットアプリのショートカットの名前（macOS の集中モードをオンにする）。
+    var focusOnShortcut: String {
+        didSet { defaults.set(focusOnShortcut, forKey: Key.focusOnShortcut) }
+    }
+
+    /// 集中モードを終えたときに実行するショートカットの名前。
+    var focusOffShortcut: String {
+        didSet { defaults.set(focusOffShortcut, forKey: Key.focusOffShortcut) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         vaultURL = defaults.string(forKey: Key.vaultPath).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -37,5 +49,7 @@ final class AppSettings {
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .default
         showMiniWindow = defaults.object(forKey: Key.showMiniWindow) as? Bool ?? true
         miniWindowCorner = defaults.string(forKey: Key.miniWindowCorner).flatMap(MiniWindowCorner.init) ?? .bottomRight
+        focusOnShortcut = defaults.string(forKey: Key.focusOnShortcut) ?? ""
+        focusOffShortcut = defaults.string(forKey: Key.focusOffShortcut) ?? ""
     }
 }

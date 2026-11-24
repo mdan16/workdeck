@@ -39,23 +39,23 @@ private final class MiniPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// 前面のアプリをアクティブにしたまま、最初のクリックでボタンが反応するようにする。
-private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
 @MainActor
 final class MiniWindowController {
     private let settings: AppSettings
     private let timer: TimerController
+    private let mode: ModeController
     private let openInbox: () -> Void
     private let pickTask: () -> Void
     private var panel: MiniPanel?
     private var screenObserver: NSObjectProtocol?
 
-    init(settings: AppSettings, timer: TimerController, openInbox: @escaping () -> Void, pickTask: @escaping () -> Void) {
+    init(
+        settings: AppSettings, timer: TimerController, mode: ModeController,
+        openInbox: @escaping () -> Void, pickTask: @escaping () -> Void
+    ) {
         self.settings = settings
         self.timer = timer
+        self.mode = mode
         self.openInbox = openInbox
         self.pickTask = pickTask
     }
@@ -82,7 +82,7 @@ final class MiniWindowController {
 
     private func makePanel() -> MiniPanel {
         let panel = MiniPanel()
-        let view = MiniWindowView(timer: timer, openInbox: openInbox, pickTask: pickTask)
+        let view = MiniWindowView(timer: timer, mode: mode, openInbox: openInbox, pickTask: pickTask)
         let hosting = FirstMouseHostingView(rootView: view)
         hosting.sizingOptions = []
         hosting.frame = NSRect(origin: .zero, size: MiniWindowView.size)
@@ -113,6 +113,7 @@ struct MiniWindowView: View {
     static let size = NSSize(width: 300, height: 58)
 
     let timer: TimerController
+    let mode: ModeController
     var openInbox: () -> Void
     var pickTask: () -> Void
 
@@ -124,7 +125,9 @@ struct MiniWindowView: View {
                     .foregroundStyle(timer.session == nil ? .secondary : .primary)
                     .lineLimit(1)
                 HStack(spacing: 8) {
-                    if let message = timer.message {
+                    if let text = mode.message {
+                        Text(text).foregroundStyle(.red).lineLimit(1).help(text)
+                    } else if let message = timer.message {
                         Text(message.text)
                             .foregroundStyle(message.isError ? Color.red : .secondary)
                             .lineLimit(1)
@@ -133,7 +136,7 @@ struct MiniWindowView: View {
                         if let session = timer.session {
                             elapsed(since: session.startedAt)
                         }
-                        Text("通常")
+                        modeLabel
                         Text("待ち \(timer.waitingCount)")
                             .foregroundStyle(timer.waitingCount > 0 ? Color.orange : .secondary)
                     }
@@ -158,6 +161,21 @@ struct MiniWindowView: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.25)))
         .contentShape(Rectangle())
         .onTapGesture(perform: openInbox)
+    }
+
+    /// モード。集中モードでは残り時間も出す。
+    @ViewBuilder
+    private var modeLabel: some View {
+        if mode.state.mode == .focus {
+            TimelineView(.periodic(from: mode.state.since, by: 1)) { context in
+                let left = Int(mode.state.focusRemaining(now: context.date) ?? 0)
+                Text(String(format: "集中 残り%d:%02d", left / 60, left % 60))
+                    .monospacedDigit()
+                    .foregroundStyle(left > 0 ? Color.accentColor : .orange)
+            }
+        } else {
+            Text(mode.state.mode.label)
+        }
     }
 
     private func elapsed(since start: Date) -> some View {
