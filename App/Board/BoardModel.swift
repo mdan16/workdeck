@@ -46,8 +46,12 @@ final class BoardModel {
         DisplayRules.today(tasks, today: today, order: order)
     }
 
-    var todayVisible: [LocatedTask] {
-        Array(todayAll.prefix(DisplayRules.todayLimit))
+    /// 一覧にいるあいだは「今日」をすべて出す（隠れていたタスクも並べ替えられるようにするため）。
+    var showsAllToday = false
+
+    /// 表示する「今日」。ふだんは最大5件。
+    var todayShown: [LocatedTask] {
+        showsAllToday ? todayAll : Array(todayAll.prefix(DisplayRules.todayLimit))
     }
 
     var waiting: [LocatedTask] { DisplayRules.waiting(tasks) }
@@ -68,7 +72,7 @@ final class BoardModel {
     /// ↑↓で選べるタスク（表示している順）。
     var selectable: [LocatedTask] {
         switch mode.mode {
-        case .normal: dueChecks.map(\.task) + todayVisible
+        case .normal: dueChecks.map(\.task) + todayShown
         case .focus: []
         case .meeting: Array(meetingTasks.prefix(Self.listLimit))
         case .closing: [inbox, waiting, tomorrow].flatMap { $0.prefix(Self.listLimit) }
@@ -130,7 +134,7 @@ final class BoardModel {
     /// 選んでいる「今日」のタスクを動かし、並び順を保存する。ブロックIDのないものには先にIDを付ける。
     func moveSelectedToday(by offset: Int) {
         guard mode.mode == .normal, let target = selected,
-              todayVisible.contains(where: { $0.path == target.path && $0.line == target.line }),
+              todayShown.contains(where: { $0.path == target.path && $0.line == target.line }),
               let root = settings.vaultURL
         else { return }
         let all = todayAll
@@ -153,7 +157,7 @@ final class BoardModel {
             }.value
             switch result {
             case .success:
-                selection = min(max(selection + offset, dueChecks.count), dueChecks.count + todayVisible.count - 1)
+                selection = min(max(selection + offset, dueChecks.count), dueChecks.count + todayShown.count - 1)
                 reload()
             case .failure(let error):
                 message = "並べ替えられませんでした（\(error)）"

@@ -23,7 +23,9 @@ final class InboxPanelModel {
 
     var form = InboxForm()
     /// 一覧か「次の1手」にいるとき。nil なら受け箱の入力欄。
-    var boardFocus: Field?
+    var boardFocus: Field? {
+        didSet { board.showsAllToday = boardFocus == .board }
+    }
     var nextStepFocusRequest = 0
     var status: Status = .none
     var needsVault = false

@@ -104,7 +104,7 @@ struct InboxPanelView: View {
         switch model.focus {
         case .board:
             model.board.mode.mode == .normal
-                ? "↑↓で選ぶ　⌥↑↓で今日の順番を変える　Enterで計測　Escで閉じる"
+                ? "今日をすべて表示中　↑↓で選ぶ　⌥↑↓で順番を変える　Enterで計測"
                 : "↑↓で選ぶ　Enterで計測　Escで閉じる"
         case .nextStep:
             "Enterで次の1手を保存　Tabで移動　Escで閉じる"
