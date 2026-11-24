@@ -23,6 +23,8 @@ final class AppController {
         pickTask: { [weak self] in self?.taskPicker.show() }
     )
 
+    @ObservationIgnored private(set) lazy var settingsWindow = SettingsWindowController(controller: self)
+
     init() {
         timer = TimerController(settings: settings, clock: clock)
     }
