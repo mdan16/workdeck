@@ -24,6 +24,13 @@ extension Vault {
         return paths.sorted()
     }
 
+    /// ファイルがあるか。iCloud からまだダウンロードされていないもの（`.名前.icloud`）もあるとみなす。
+    public func fileExists(_ path: String) throws -> Bool {
+        let url = try fileURL(path)
+        let placeholder = url.deletingLastPathComponent().appending(path: "." + url.lastPathComponent + ".icloud")
+        return FileManager.default.fileExists(atPath: url.path) || FileManager.default.fileExists(atPath: placeholder.path)
+    }
+
     /// Vault 内のすべてのタスク。読めないファイルは飛ばす。
     public func allTasks() throws -> [LocatedTask] {
         try markdownFiles().flatMap { path in

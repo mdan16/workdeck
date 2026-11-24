@@ -125,7 +125,10 @@ struct MiniWindowView: View {
                     .lineLimit(1)
                 HStack(spacing: 8) {
                     if let message = timer.message {
-                        Text(message).foregroundStyle(.red).lineLimit(1)
+                        Text(message.text)
+                            .foregroundStyle(message.isError ? Color.red : .secondary)
+                            .lineLimit(1)
+                            .help(message.text)
                     } else {
                         if let session = timer.session {
                             elapsed(since: session.startedAt)

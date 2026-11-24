@@ -28,12 +28,16 @@ struct WorkTimerTests {
         let clock = TestClock()  // 09:00
         let timer = timer(temp, clock)
 
-        let session = try timer.start(task(temp, "t8f3a"))
-        #expect(session.title == "PROJ-123 ログイン修正")
-        #expect(try timer.current() == session)
+        let started = try timer.start(task(temp, "t8f3a"))
+        #expect(started.session.title == "PROJ-123 ログイン修正")
+        #expect(started.previous == nil)
+        #expect(try timer.current() == started.session)
 
         clock.advance(minutes: 25)
-        let entry = try #require(try timer.stop())
+        guard case .recorded(let entry) = try timer.stop() else {
+            Issue.record("記録されなかった")
+            return
+        }
         #expect(entry.line(calendar: TempVault.calendar) == "- 09:00 - 09:25 [[Projects/demo-project#^t8f3a|PROJ-123 ログイン修正]]")
         #expect(try timer.current() == nil)
 
@@ -51,7 +55,11 @@ struct WorkTimerTests {
 
         try timer.start(task(temp, "t8f3a"))
         clock.advance(minutes: 30)
-        try timer.start(task(temp, "t2k9m"))
+        let switched = try timer.start(task(temp, "t2k9m"))
+        guard case .recorded = switched.previous else {
+            Issue.record("切り替え前のタスクが記録されなかった")
+            return
+        }
         clock.advance(minutes: 15)
         try timer.stop()
 
@@ -65,11 +73,12 @@ struct WorkTimerTests {
 
     @Test func startingTheSameTaskKeepsRunning() throws {
         let temp = try TempVault()
+        try setUp(temp)
         let clock = TestClock()
         let timer = timer(temp, clock)
         let first = try timer.start(task(temp, "t8f3a"))
         clock.advance(minutes: 5)
-        #expect(try timer.start(task(temp, "t8f3a")) == first)
+        #expect(try timer.start(task(temp, "t8f3a")).session == first.session)
     }
 
     @Test func shortSessionIsNotRecorded() throws {
@@ -80,33 +89,70 @@ struct WorkTimerTests {
         let timer = timer(temp, clock)
         try timer.start(task(temp, "t8f3a"))
         clock.advance(minutes: 0.5)
-        #expect(try timer.stop() == nil)
+        #expect(try timer.stop() == .tooShort)
         #expect(try temp.data(daily) == before)
         #expect(try timer.current() == nil)
+        // 計測していなければ nil
+        #expect(try timer.stop() == nil)
+    }
+
+    @Test func shortSessionBeforeSwitchIsReported() throws {
+        let temp = try TempVault()
+        try setUp(temp)
+        let clock = TestClock()
+        let timer = timer(temp, clock)
+        try timer.start(task(temp, "t8f3a"))
+        clock.advance(minutes: 0.5)
+        #expect(try timer.start(task(temp, "t2k9m")).previous == .tooShort)
     }
 
     @Test func taskWithoutBlockIDGetsOne() throws {
         let temp = try TempVault()
+        try setUp(temp)
         let timer = timer(temp, TestClock(), ids: ["tnew1"])
-        let session = try timer.start(task(temp, nil))
+        let session = try timer.start(task(temp, nil)).session
         #expect(session.blockID == "tnew1")
         #expect(try temp.text(project).contains("- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tnew1\n"))
     }
 
-    @Test func createsDailyNoteWhenMissing() throws {
+    @Test func doesNotStartWithoutTodaysDailyNote() throws {
         let temp = try TempVault()
-        // 設定がなければ Vault 直下の YYYY-MM-DD.md
+        // 設定がなければ Vault 直下の YYYY-MM-DD.md。まだない
+        let before = try temp.data(project)
+        let timer = timer(temp, TestClock())
+        #expect(throws: WorkTimerError.dailyNoteMissing(path: "2026-11-23.md")) {
+            try timer.start(task(temp, nil))
+        }
+        // ID も付けず、タイマーも始めない
+        #expect(try temp.data(project) == before)
+        #expect(try timer.current() == nil)
+    }
+
+    @Test func missingDailyNoteKeepsTheRunningTimer() throws {
+        let temp = try TempVault()
+        try setUp(temp)
         let clock = TestClock()
         let timer = timer(temp, clock)
-        try timer.start(task(temp, "t8f3a"))
-        clock.advance(minutes: 10)
-        try timer.stop()
-        #expect(try temp.text("2026-11-23.md") ==
-            "## 作業時間\n- 09:00 - 09:10 [[Projects/demo-project#^t8f3a|PROJ-123 ログイン修正]]\n")
+        let running = try timer.start(task(temp, "t8f3a")).session
+
+        // 日付が変わり、翌日のデイリーノートはまだない
+        clock.advance(minutes: 24 * 60)
+        #expect(throws: WorkTimerError.dailyNoteMissing(path: "Daily/2026-11-24.md")) {
+            try timer.start(task(temp, "t2k9m"))
+        }
+        #expect(try timer.current() == running)
+    }
+
+    @Test func dailyNoteOnlyInICloudCounts() throws {
+        let temp = try TempVault()
+        try temp.writeExternally(".2026-11-23.md.icloud", "")
+        #expect(try temp.vault().fileExists("2026-11-23.md"))
+        #expect(try !temp.vault().fileExists("2026-11-24.md"))
     }
 
     @Test func survivesRestart() throws {
         let temp = try TempVault()
+        try setUp(temp)
         let clock = TestClock()
         try timer(temp, clock).start(task(temp, "t8f3a"))
         // アプリを起動し直したつもりで、別のインスタンスから読む

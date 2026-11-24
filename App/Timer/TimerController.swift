@@ -8,8 +8,13 @@ import WorkdeckCore
 final class TimerController {
     private(set) var session: TimerSession?
     private(set) var waitingCount = 0
-    /// 失敗したときに小窓に出す文言。
-    private(set) var message: String?
+    /// 小窓に数秒だけ出す文言。
+    private(set) var message: Message?
+
+    struct Message: Equatable {
+        var text: String
+        var isError: Bool
+    }
 
     private let settings: AppSettings
     private let clock: any WorkdeckClock
@@ -56,32 +61,48 @@ final class TimerController {
                 self.session = session
                 waitingCount = count
             case .failure(let error):
-                show("読み込めませんでした（\(error)）")
+                show("読み込めませんでした（\(error)）", isError: true)
             }
         }
     }
 
-    func begin(_ task: LocatedTask) {
-        perform { try $0.start(task) }
-    }
-
-    func stop() {
-        perform { timer in
-            try timer.stop()
+    /// 計測を始める。始められなかったときは、その理由を返す（タスクを選ぶパネルにも出すため）。
+    @discardableResult
+    func begin(_ task: LocatedTask) async -> String? {
+        guard let root = settings.vaultURL else { return "Vaultのフォルダが未設定です" }
+        let workTimer = makeWorkTimer(root)
+        let result = await Task.detached { Result { try workTimer.start(task) } }.value
+        switch result {
+        case .success(let started):
+            session = started.session
+            if started.previous == .tooShort {
+                show("1分未満のため、前のタスクは記録しませんでした", isError: false)
+            }
             return nil
+        case .failure(WorkTimerError.dailyNoteMissing(let path)):
+            let text = "今日のデイリーノート（\(path)）がありません。Obsidianで作ってから始めてください"
+            show(text, isError: true)
+            return text
+        case .failure(let error):
+            let text = "計測を始められませんでした（\(error)）"
+            show(text, isError: true)
+            return text
         }
     }
 
-    private func perform(_ operation: @escaping @Sendable (WorkTimer) throws -> TimerSession?) {
+    func stop() {
         guard let root = settings.vaultURL else { return }
         let workTimer = makeWorkTimer(root)
         Task {
-            let result = await Task.detached { Result { try operation(workTimer) } }.value
+            let result = await Task.detached { Result { try workTimer.stop() } }.value
             switch result {
-            case .success(let session):
-                self.session = session
+            case .success(let outcome):
+                session = nil
+                if outcome == .tooShort {
+                    show("1分未満のため記録しませんでした", isError: false)
+                }
             case .failure(let error):
-                show("記録できませんでした（\(error)）")
+                show("記録できませんでした（\(error)）", isError: true)
             }
         }
     }
@@ -90,8 +111,8 @@ final class TimerController {
         WorkTimer(vaultRoot: root, clock: clock)
     }
 
-    private func show(_ text: String) {
-        message = text
+    private func show(_ text: String, isError: Bool) {
+        message = Message(text: text, isError: isError)
         messageTask?.cancel()
         messageTask = Task {
             try? await Task.sleep(for: .seconds(5))

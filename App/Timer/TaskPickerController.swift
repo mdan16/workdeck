@@ -12,6 +12,8 @@ final class TaskPickerModel {
     var selection = 0
     var loading = false
     var message: String?
+    /// 計測を始められなかった理由。
+    var error: String?
     var queryFocusRequest = 0
 
     let clock: any WorkdeckClock
@@ -45,6 +47,7 @@ final class TaskPickerController {
         model.query = ""
         model.selection = 0
         model.message = nil
+        model.error = nil
         let panel = self.panel ?? makePanel()
         position(panel)
         panel.makeKeyAndOrderFront(nil)
@@ -81,8 +84,15 @@ final class TaskPickerController {
     private func choose() {
         let candidates = model.candidates
         guard candidates.indices.contains(model.selection) else { return }
-        timer.begin(candidates[model.selection])
-        close()
+        let task = candidates[model.selection]
+        model.error = nil
+        Task {
+            if let error = await timer.begin(task) {
+                model.error = error
+            } else {
+                close()
+            }
+        }
     }
 
     // MARK: - キーボード
@@ -196,9 +206,15 @@ struct TaskPickerView: View {
                 }
             }
 
-            Text("↑↓で選ぶ　Enterで計測を始める　Escで閉じる")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if let error = model.error {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else {
+                Text("↑↓で選ぶ　Enterで計測を始める　Escで閉じる")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(16)
         .frame(width: 520, height: Self.height, alignment: .topLeading)

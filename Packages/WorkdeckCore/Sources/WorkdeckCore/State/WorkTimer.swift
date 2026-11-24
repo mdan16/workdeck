@@ -23,38 +23,65 @@ public struct WorkTimer: Sendable {
 
     /// タスクの計測を始める。計測中のタイマーがあれば、止めて記録してから切り替える。
     /// ブロックIDのないタスクには、先にIDを付ける。
+    ///
+    /// 今日のデイリーノートがなければ始めない。こちらで作るとテンプレートが使われなくなるため、
+    /// Obsidian で作ってもらう。このとき計測中のタイマーはそのまま続く。
     @discardableResult
-    public func start(_ task: LocatedTask) throws -> TimerSession {
+    public func start(_ task: LocatedTask) throws -> TimerStart {
+        let path = todayNotePath()
+        guard try vault.fileExists(path) else { throw WorkTimerError.dailyNoteMissing(path: path) }
+
         let blockID = try task.task.blockID ?? vault.assignBlockID(to: task)
+        var previous: RecordOutcome?
         if let running = try state.timer() {
             if running.blockID == blockID, running.path == task.path {
-                return running
+                return TimerStart(session: running, previous: nil)
             }
-            try record(running)
+            previous = try record(running)
         }
         let session = TimerSession(blockID: blockID, path: task.path, title: task.task.title, startedAt: clock.now())
         try state.setTimer(session)
-        return session
+        return TimerStart(session: session, previous: previous)
     }
 
-    /// 止めて記録する。記録した内容を返す（1分未満なら記録しない）。
+    /// 止めて記録する（1分未満なら記録しない）。計測中でなければ nil。
     @discardableResult
-    public func stop() throws -> WorkLogEntry? {
+    public func stop() throws -> RecordOutcome? {
         guard let running = try state.timer() else { return nil }
-        let entry = try record(running)
+        let outcome = try record(running)
         try state.setTimer(nil)
-        return entry
+        return outcome
     }
 
-    @discardableResult
-    private func record(_ session: TimerSession) throws -> WorkLogEntry? {
+    private func record(_ session: TimerSession) throws -> RecordOutcome {
         let now = clock.now()
-        guard now.timeIntervalSince(session.startedAt) >= WorkLogEntry.minimumDuration else { return nil }
+        guard now.timeIntervalSince(session.startedAt) >= WorkLogEntry.minimumDuration else { return .tooShort }
         let entry = WorkLogEntry(
             start: session.startedAt, end: now, title: session.title, path: session.path, blockID: session.blockID)
         try vault.appendWorkLog(entry, location: DailyNoteLocation.load(vaultRoot: vault.root))
-        return entry
+        return .recorded(entry)
     }
+
+    private func todayNotePath() -> String {
+        DailyNoteLocation.load(vaultRoot: vault.root).path(for: vault.today)
+    }
+}
+
+public enum WorkTimerError: Error, Equatable, Sendable {
+    case dailyNoteMissing(path: String)
+}
+
+/// 止めたときに記録したかどうか。
+public enum RecordOutcome: Equatable, Sendable {
+    case recorded(WorkLogEntry)
+    /// 1分未満のため記録しなかった。
+    case tooShort
+}
+
+public struct TimerStart: Equatable, Sendable {
+    public var session: TimerSession
+    /// 切り替える前に計測していたタスクの記録。切り替えでなければ nil。
+    public var previous: RecordOutcome?
 }
 
 /// 対応待ちの件数。時刻が来た返信確認のうち、タスクがまだ未完了のもの。
