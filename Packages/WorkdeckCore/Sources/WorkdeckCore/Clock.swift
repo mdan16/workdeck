@@ -73,3 +73,24 @@ public struct TaskDate: Hashable, Comparable, Sendable, CustomStringConvertible 
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
 }
+
+extension TaskDate {
+    private static let gregorian: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+
+    private var noon: Date {
+        Self.gregorian.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    public func adding(days: Int) -> TaskDate {
+        TaskDate(date: Self.gregorian.date(byAdding: .day, value: days, to: noon)!, calendar: Self.gregorian)
+    }
+
+    /// `other` から何日後か。
+    public func days(since other: TaskDate) -> Int {
+        Self.gregorian.dateComponents([.day], from: other.noon, to: noon).day!
+    }
+}

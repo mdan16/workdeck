@@ -95,6 +95,52 @@ public struct StateStore: Sendable {
         }
     }
 
+    // MARK: - モード
+
+    public func mode() throws -> ModeState? {
+        guard let entry = try read()["mode"] as? [String: Any],
+              let mode = (entry["mode"] as? String).flatMap(WorkMode.init(rawValue:)),
+              let since = (entry["since"] as? String).flatMap({ formatter.date(from: $0) })
+        else { return nil }
+        return ModeState(mode: mode, since: since, meetingNote: entry["meetingNote"] as? String)
+    }
+
+    public func setMode(_ state: ModeState) throws {
+        try update { root in
+            var entry = root["mode"] as? [String: Any] ?? [:]
+            entry["mode"] = state.mode.rawValue
+            entry["since"] = formatter.string(from: state.since)
+            entry["meetingNote"] = state.meetingNote
+            root["mode"] = entry
+        }
+    }
+
+    // MARK: - 「今日」の並び順と「次の1手」
+
+    /// 自分で並べた「今日」の順番（ブロックID）。
+    public func todayOrder() throws -> [String] {
+        try read()["todayOrder"] as? [String] ?? []
+    }
+
+    public func setTodayOrder(_ order: [String]) throws {
+        try update { $0["todayOrder"] = order }
+    }
+
+    /// タスクごとの「次の1手」（ブロックID → 文）。
+    public func nextSteps() throws -> [String: String] {
+        try read()["nextSteps"] as? [String: String] ?? [:]
+    }
+
+    /// 空の文なら消す。
+    public func setNextStep(_ text: String, blockID: String) throws {
+        try update { root in
+            var steps = root["nextSteps"] as? [String: Any] ?? [:]
+            let trimmed = text.trimmingWhitespace
+            steps[blockID] = trimmed.isEmpty ? nil : trimmed
+            root["nextSteps"] = steps
+        }
+    }
+
     // MARK: - 読み書き
 
     private func read() throws -> [String: Any] {

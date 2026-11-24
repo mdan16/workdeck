@@ -38,6 +38,33 @@ extension Vault {
         }
     }
 
+    /// 会議メモの参加者を書く frontmatter の項目名。
+    public static let participantKeys = ["participants", "参加者"]
+
+    /// ノートの frontmatter に書いた参加者。
+    public func participants(in path: String) throws -> [String] {
+        guard let data = try access.read(try fileURL(path)) else { throw VaultError.fileNotFound(path) }
+        return Frontmatter.list(Self.participantKeys, in: try Self.document(data, path: path))
+    }
+
+    /// 参加者を書いた会議メモの一覧。新しく更新したものから。
+    public func meetingNotes() throws -> [(path: String, participants: [String])] {
+        let notes = try markdownFiles().compactMap { path -> (String, [String], Date)? in
+            guard let participants = try? participants(in: path), !participants.isEmpty else { return nil }
+            let modified = (try? fileURL(path).resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            return (path, participants, modified)
+        }
+        return notes.sorted { $0.2 > $1.2 }.map { ($0.0, $0.1) }
+    }
+
+    /// デイリーノートの「## 作業時間」の合計。ノートがなければ 0。
+    public func workLogTotal(on date: TaskDate, location: DailyNoteLocation) throws -> TimeInterval {
+        let path = location.path(for: date)
+        guard let data = try access.read(try fileURL(path)) else { return 0 }
+        return WorkLogEntry.totalDuration(in: try Self.document(data, path: path))
+    }
+
     /// デイリーノートの `## 作業時間` に1行足す（ノートや見出しがなければ作る）。足したノートのパスを返す。
     @discardableResult
     public func appendWorkLog(_ entry: WorkLogEntry, location: DailyNoteLocation) throws -> String {
