@@ -7,14 +7,14 @@ public enum StateStoreError: Error, Equatable, Sendable {
 
 /// 計測中のタイマー。アプリを終了しても続けられるよう state.json に置く。
 public struct TimerSession: Equatable, Sendable {
-    public var blockID: String
+    public var taskID: String
     /// タスクがあるノートの、Vault からの相対パス。
     public var path: String
     public var title: String
     public var startedAt: Date
 
-    public init(blockID: String, path: String, title: String, startedAt: Date) {
-        self.blockID = blockID
+    public init(taskID: String, path: String, title: String, startedAt: Date) {
+        self.taskID = taskID
         self.path = path
         self.title = title
         self.startedAt = startedAt
@@ -28,7 +28,7 @@ public struct TimerSession: Equatable, Sendable {
 /// ```json
 /// {
 ///   "checks": { "t9c21": { "due": "2026-11-23T13:00:00+09:00" } },
-///   "timer": { "blockID": "t8f3a", "path": "Projects/demo.md", "title": "…", "startedAt": "…" }
+///   "timer": { "taskID": "t8f3a", "path": "Projects/demo.md", "title": "…", "startedAt": "…" }
 /// }
 /// ```
 public struct StateStore: Sendable {
@@ -46,8 +46,8 @@ public struct StateStore: Sendable {
     // MARK: - 確認枠
 
     /// 返信確認の時刻。
-    public func checkDue(blockID: String) throws -> Date? {
-        try checks()[blockID]
+    public func checkDue(taskID: String) throws -> Date? {
+        try checks()[taskID]
     }
 
     /// すべての返信確認の時刻（ブロックID → 時刻）。
@@ -58,12 +58,12 @@ public struct StateStore: Sendable {
         }
     }
 
-    public func setCheck(blockID: String, due: Date) throws {
+    public func setCheck(taskID: String, due: Date) throws {
         try update { root in
             var checks = root["checks"] as? [String: Any] ?? [:]
-            var entry = checks[blockID] as? [String: Any] ?? [:]
+            var entry = checks[taskID] as? [String: Any] ?? [:]
             entry["due"] = formatter.string(from: due)
-            checks[blockID] = entry
+            checks[taskID] = entry
             root["checks"] = checks
         }
     }
@@ -72,12 +72,12 @@ public struct StateStore: Sendable {
 
     public func timer() throws -> TimerSession? {
         guard let entry = try read()["timer"] as? [String: Any],
-              let blockID = entry["blockID"] as? String,
+              let taskID = (entry["taskID"] ?? entry["blockID"]) as? String,
               let path = entry["path"] as? String,
               let title = entry["title"] as? String,
               let startedAt = (entry["startedAt"] as? String).flatMap({ formatter.date(from: $0) })
         else { return nil }
-        return TimerSession(blockID: blockID, path: path, title: title, startedAt: startedAt)
+        return TimerSession(taskID: taskID, path: path, title: title, startedAt: startedAt)
     }
 
     public func setTimer(_ session: TimerSession?) throws {
@@ -87,7 +87,8 @@ public struct StateStore: Sendable {
                 return
             }
             var entry = root["timer"] as? [String: Any] ?? [:]
-            entry["blockID"] = session.blockID
+            entry["taskID"] = session.taskID
+            entry["blockID"] = nil
             entry["path"] = session.path
             entry["title"] = session.title
             entry["startedAt"] = formatter.string(from: session.startedAt)
@@ -135,11 +136,11 @@ public struct StateStore: Sendable {
     }
 
     /// 空の文なら消す。
-    public func setNextStep(_ text: String, blockID: String) throws {
+    public func setNextStep(_ text: String, taskID: String) throws {
         try update { root in
             var steps = root["nextSteps"] as? [String: Any] ?? [:]
             let trimmed = text.trimmingWhitespace
-            steps[blockID] = trimmed.isEmpty ? nil : trimmed
+            steps[taskID] = trimmed.isEmpty ? nil : trimmed
             root["nextSteps"] = steps
         }
     }

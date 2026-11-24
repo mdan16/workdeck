@@ -10,7 +10,7 @@ public struct WorkTimer: Sendable {
         vaultRoot: URL,
         clock: any WorkdeckClock = SystemClock(),
         calendar: Calendar = .current,
-        idGenerator: BlockIDGenerator = BlockIDGenerator()
+        idGenerator: TaskIDGenerator = TaskIDGenerator()
     ) {
         vault = Vault(root: vaultRoot, clock: clock, calendar: calendar, idGenerator: idGenerator)
         state = StateStore(vaultRoot: vaultRoot, timeZone: calendar.timeZone)
@@ -34,15 +34,15 @@ public struct WorkTimer: Sendable {
         let path = todayNotePath()
         guard try vault.fileExists(path) else { throw WorkTimerError.dailyNoteMissing(path: path) }
 
-        let blockID = try task.task.blockID ?? vault.assignBlockID(to: task)
+        let taskID = try task.task.taskID ?? vault.assignID(to: task)
         var previous: RecordOutcome?
         if let running = try state.timer() {
-            if running.blockID == blockID, running.path == task.path {
+            if running.taskID == taskID, running.path == task.path {
                 return TimerStart(session: running, previous: nil)
             }
             previous = try record(running)
         }
-        let session = TimerSession(blockID: blockID, path: task.path, title: task.task.title, startedAt: clock.now())
+        let session = TimerSession(taskID: taskID, path: task.path, title: task.task.title, startedAt: clock.now())
         try state.setTimer(session)
         return TimerStart(session: session, previous: previous)
     }
@@ -60,7 +60,7 @@ public struct WorkTimer: Sendable {
         let now = clock.now()
         guard now.timeIntervalSince(session.startedAt) >= WorkLogEntry.minimumDuration else { return .tooShort }
         let entry = WorkLogEntry(
-            start: session.startedAt, end: now, title: session.title, path: session.path, blockID: session.blockID)
+            start: session.startedAt, end: now, title: session.title, path: session.path, taskID: session.taskID)
         try vault.appendWorkLog(entry, location: DailyNoteLocation.load(vaultRoot: vault.root))
         return .recorded(entry)
     }
@@ -90,6 +90,6 @@ public struct TimerStart: Equatable, Sendable {
 }
 
 /// 対応待ちの件数。時刻が来た返信確認のうち、タスクがまだ未完了のもの。
-public func dueCheckCount(checks: [String: Date], openBlockIDs: Set<String>, now: Date) -> Int {
-    checks.filter { $0.value <= now && openBlockIDs.contains($0.key) }.count
+public func dueCheckCount(checks: [String: Date], openIDs: Set<String>, now: Date) -> Int {
+    checks.filter { $0.value <= now && openIDs.contains($0.key) }.count
 }

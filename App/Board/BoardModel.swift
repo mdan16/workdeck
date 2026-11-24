@@ -74,21 +74,21 @@ final class BoardModel {
 
     /// パネルを開いているあいだに完了にしたか。
     func isDone(_ located: LocatedTask) -> Bool {
-        Self.doneKey(path: located.path, blockID: located.task.blockID).map(doneKeys.contains) ?? false
+        Self.doneKey(path: located.path, taskID: located.task.taskID).map(doneKeys.contains) ?? false
     }
 
-    private static func doneKey(path: String, blockID: String?) -> String? {
-        blockID.map { path + "#" + $0 }
+    private static func doneKey(path: String, taskID: String?) -> String? {
+        taskID.map { path + "#" + $0 }
     }
 
     /// 計測中のタスク（今の1件）。
     var current: LocatedTask? {
         guard let session = timer.session else { return nil }
-        return tasks.first { $0.path == session.path && $0.task.blockID == session.blockID }
+        return tasks.first { $0.path == session.path && $0.task.taskID == session.taskID }
     }
 
     var currentNextStep: String? {
-        timer.session.flatMap { nextSteps[$0.blockID] }
+        timer.session.flatMap { nextSteps[$0.taskID] }
     }
 
     /// ↑↓で選べるタスク（表示している順）。
@@ -164,10 +164,10 @@ final class BoardModel {
             let result = await Task.detached { Result { try Vault(root: root, clock: clock).setDone(target, !wasDone) } }.value
             switch result {
             case .success(let item):
-                if let key = Self.doneKey(path: target.path, blockID: item.blockID) {
+                if let key = Self.doneKey(path: target.path, taskID: item.taskID) {
                     if wasDone { doneKeys.remove(key) } else { doneKeys.insert(key) }
                 }
-                if !wasDone, let session = timer.session, session.path == target.path, session.blockID == item.blockID {
+                if !wasDone, let session = timer.session, session.path == target.path, session.taskID == item.taskID {
                     timer.stop()
                 }
                 reload()
@@ -198,9 +198,9 @@ final class BoardModel {
                 Result {
                     let vault = Vault(root: root, clock: clock)
                     var ids: [String] = []
-                    var targetID = target.task.blockID
+                    var targetID = target.task.taskID
                     for located in all {
-                        let id = try located.task.blockID ?? vault.assignBlockID(to: located)
+                        let id = try located.task.taskID ?? vault.assignID(to: located)
                         if located.path == target.path, located.line == target.line { targetID = id }
                         ids.append(id)
                     }
@@ -230,7 +230,7 @@ final class BoardModel {
         let text = nextStepDraft
         Task {
             let result = await Task.detached {
-                Result { try StateStore(vaultRoot: root).setNextStep(text, blockID: session.blockID) }
+                Result { try StateStore(vaultRoot: root).setNextStep(text, taskID: session.taskID) }
             }.value
             switch result {
             case .success:

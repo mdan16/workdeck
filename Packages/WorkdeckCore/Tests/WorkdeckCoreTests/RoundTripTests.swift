@@ -37,13 +37,13 @@ struct RoundTripTests {
         #expect(task.line == "- [ ] 📅 2026-11-28  #レビュー Bさん ⏳2026-11-25 🍣 ^t2k9m")
     }
 
-    @Test func addingFieldGoesBeforeBlockID() throws {
+    @Test func addingFieldGoesBeforeID() throws {
         var task = try #require(TaskItem(line: "- [ ] ログ調査 #調査 ^t1111"))
         task.scheduled = date("2026-11-24")
         #expect(task.line == "- [ ] ログ調査 #調査 ⏳ 2026-11-24 ^t1111")
     }
 
-    @Test func addingFieldWithoutBlockIDGoesBeforeTrailingSpace() throws {
+    @Test func addingFieldWithoutIDGoesBeforeTrailingSpace() throws {
         var task = try #require(TaskItem(line: "- [ ] ログ調査  "))
         task.due = date("2026-11-30")
         #expect(task.line == "- [ ] ログ調査 📅 2026-11-30  ")
@@ -64,9 +64,9 @@ struct RoundTripTests {
         #expect(task.line == original)
     }
 
-    @Test func setBlockIDOnEmptyBody() throws {
+    @Test func setIDOnEmptyBody() throws {
         var task = try #require(TaskItem(line: "- [ ]"))
-        task.setBlockID("t0000")
+        task.setID("t0000")
         #expect(task.line == "- [ ] ^t0000")
     }
 
@@ -76,7 +76,7 @@ struct RoundTripTests {
             links: [Link(label: "Teams", url: "https://teams.microsoft.com/l/message/...")],
             tags: ["待ち"],
             created: date("2026-11-23"),
-            blockID: "t9c21"
+            taskID: "t9c21"
         )
         #expect(task.line ==
             "- [ ] Aさん API仕様の回答確認 改行 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 ^t9c21")

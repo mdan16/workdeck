@@ -1,14 +1,14 @@
 import Testing
 @testable import WorkdeckCore
 
-struct BlockIDTests {
+struct TaskIDTests {
     @Test func format() throws {
-        let generator = BlockIDGenerator()
+        let generator = TaskIDGenerator()
         for _ in 0..<200 {
             let id = try generator.generate(avoiding: [])
             #expect(id.count == 5)
             #expect(id.first == "t")
-            #expect(id.dropFirst().allSatisfy { BlockIDGenerator.alphabet.contains($0) })
+            #expect(id.dropFirst().allSatisfy { TaskIDGenerator.alphabet.contains($0) })
         }
     }
 
@@ -18,8 +18,8 @@ struct BlockIDTests {
     }
 
     @Test func givesUpEventually() {
-        let generator = BlockIDGenerator { "t0000" }
-        #expect(throws: VaultError.blockIDExhausted) {
+        let generator = TaskIDGenerator { "t0000" }
+        #expect(throws: VaultError.idExhausted) {
             try generator.generate(avoiding: ["t0000"])
         }
     }

@@ -8,7 +8,7 @@ struct VaultTests {
     @Test func listsTasks() throws {
         let temp = try TempVault()
         let tasks = try temp.vault().tasks(in: project)
-        #expect(tasks.map(\.task.blockID) == ["t8f3a", "t2k9m", "t1b2c", "t5p0q", nil, "t7r3d", nil, "t0a0a"])
+        #expect(tasks.map(\.task.taskID) == ["t8f3a", "t2k9m", "t1b2c", "t5p0q", nil, "t7r3d", nil, "t0a0a"])
         #expect(tasks.first?.line == 11)
         #expect(tasks.first?.rawLine.hasPrefix("- [ ] PROJ-123") == true)
     }
@@ -32,7 +32,7 @@ struct VaultTests {
         let temp = try TempVault()
         let before = try temp.text(project)
 
-        let task = try temp.vault().completeTask(blockID: "t8f3a", in: project)
+        let task = try temp.vault().completeTask(taskID: "t8f3a", in: project)
         #expect(task.status == .done)
 
         let after = try temp.text(project)
@@ -49,8 +49,8 @@ struct VaultTests {
         let before = try temp.data(path)
         let vault = temp.vault()
         let located = try #require(try vault.tasks(in: path).first)
-        let id = try vault.assignBlockID(to: located)
-        try vault.setScheduled(date("2026-11-23"), blockID: id, in: path)
+        let id = try vault.assignID(to: located)
+        try vault.setScheduled(date("2026-11-23"), taskID: id, in: path)
 
         let afterLines = try #require(MarkdownDocument(data: try temp.data(path))).lines
         let beforeLines = try #require(MarkdownDocument(data: before)).lines
@@ -66,23 +66,23 @@ struct VaultTests {
         let temp = try TempVault()
         let url = temp.root.appending(path: project)
         let before = try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int
-        try temp.vault().updateTask(blockID: "t8f3a", in: project) { _ in }
+        try temp.vault().updateTask(taskID: "t8f3a", in: project) { _ in }
         let after = try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int
         #expect(before == after)
     }
 
-    @Test func unknownBlockID() throws {
+    @Test func unknownTaskID() throws {
         let temp = try TempVault()
-        #expect(throws: VaultError.taskNotFound(blockID: "tzzzz", path: project)) {
-            try temp.vault().completeTask(blockID: "tzzzz", in: project)
+        #expect(throws: VaultError.taskNotFound(taskID: "tzzzz", path: project)) {
+            try temp.vault().completeTask(taskID: "tzzzz", in: project)
         }
     }
 
-    @Test func duplicateBlockID() throws {
+    @Test func duplicateID() throws {
         let temp = try TempVault()
         try temp.writeExternally("dup.md", "- [ ] a ^t1111\n- [ ] b ^t1111\n")
-        #expect(throws: VaultError.duplicateBlockID("t1111", path: "dup.md")) {
-            try temp.vault().completeTask(blockID: "t1111", in: "dup.md")
+        #expect(throws: VaultError.duplicateID("t1111", path: "dup.md")) {
+            try temp.vault().completeTask(taskID: "t1111", in: "dup.md")
         }
         #expect(try temp.text("dup.md") == "- [ ] a ^t1111\n- [ ] b ^t1111\n")
     }
@@ -91,7 +91,7 @@ struct VaultTests {
         let temp = try TempVault()
         let before = try temp.text(project)
         let vault = temp.vault(idGenerator: SequenceCandidates(["tdone"]).generator)
-        let located = try #require(try vault.tasks(in: project).first { $0.task.blockID == nil })
+        let located = try #require(try vault.tasks(in: project).first { $0.task.taskID == nil })
 
         let done = try vault.setDone(located, true)
         #expect(done.status == .done)
@@ -100,7 +100,7 @@ struct VaultTests {
             with: "- [x] 打ち上げのお店を探す 🍣 #雑務 ✅ 2026-11-23 ^tdone\n"))
 
         // 戻すと、IDだけが残る
-        let reread = try #require(try vault.tasks(in: project).first { $0.task.blockID == "tdone" })
+        let reread = try #require(try vault.tasks(in: project).first { $0.task.taskID == "tdone" })
         try vault.setDone(reread, false)
         #expect(try temp.text(project) == before.replacingOccurrences(
             of: "- [ ] 打ち上げのお店を探す 🍣 #雑務\n",
@@ -109,46 +109,46 @@ struct VaultTests {
 
     // MARK: - ブロックIDの付与
 
-    @Test func assignsUniqueBlockID() throws {
+    @Test func assignsUniqueTaskID() throws {
         let temp = try TempVault()
         // 1つ目の候補はファイル内に既にある
         let vault = temp.vault(idGenerator: SequenceCandidates(["t8f3a", "tn3w1"]).generator)
-        let located = try #require(try vault.tasks(in: project).first { $0.task.blockID == nil })
+        let located = try #require(try vault.tasks(in: project).first { $0.task.taskID == nil })
 
-        let id = try vault.assignBlockID(to: located)
+        let id = try vault.assignID(to: located)
         #expect(id == "tn3w1")
         let reread = try vault.tasks(in: project)
         #expect(reread.first { $0.line == located.line }?.task.line == "- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tn3w1")
     }
 
-    @Test func assignBlockIDKeepsExistingID() throws {
+    @Test func assignIDKeepsExistingID() throws {
         let temp = try TempVault()
         let before = try temp.data(project)
         let vault = temp.vault()
         let located = try #require(try vault.tasks(in: project).first)
-        #expect(try vault.assignBlockID(to: located) == "t8f3a")
+        #expect(try vault.assignID(to: located) == "t8f3a")
         #expect(try temp.data(project) == before)
     }
 
-    @Test func assignBlockIDRefusesChangedLine() throws {
+    @Test func assignIDRefusesChangedLine() throws {
         let temp = try TempVault()
         let vault = temp.vault()
-        let located = try #require(try vault.tasks(in: project).first { $0.task.blockID == nil })
+        let located = try #require(try vault.tasks(in: project).first { $0.task.taskID == nil })
 
         // 外部で行が挿入され、行番号がずれた
         let shifted = "- [ ] 外部で追加\n" + (try temp.text(project))
         try temp.writeExternally(project, shifted)
 
         #expect(throws: VaultError.lineChanged(line: located.line, path: project)) {
-            try vault.assignBlockID(to: located)
+            try vault.assignID(to: located)
         }
         #expect(try temp.text(project) == shifted)
     }
 
-    @Test func assignBlockIDToNonTaskLine() throws {
+    @Test func assignIDToNonTaskLine() throws {
         let temp = try TempVault()
         #expect(throws: VaultError.notATask(line: 0, path: project)) {
-            try temp.vault().assignBlockID(toLine: 0, expected: "---", in: project)
+            try temp.vault().assignID(toLine: 0, expected: "---", in: project)
         }
     }
 
@@ -166,7 +166,7 @@ struct VaultTests {
             + "- [ ] 外部で追加した行\n"
         try temp.writeExternally(project, external)
 
-        try vault.setScheduled(date("2026-11-25"), blockID: "t8f3a", in: project)
+        try vault.setScheduled(date("2026-11-25"), taskID: "t8f3a", in: project)
 
         let after = try temp.text(project)
         #expect(after == external.replacingOccurrences(
@@ -184,8 +184,8 @@ struct VaultTests {
             .joined(separator: "\n")
         try temp.writeExternally(project, external)
 
-        #expect(throws: VaultError.taskNotFound(blockID: "t8f3a", path: project)) {
-            try vault.completeTask(blockID: "t8f3a", in: project)
+        #expect(throws: VaultError.taskNotFound(taskID: "t8f3a", path: project)) {
+            try vault.completeTask(taskID: "t8f3a", in: project)
         }
         #expect(try temp.text(project) == external)
     }
@@ -197,10 +197,10 @@ struct VaultTests {
         do {
             let temp = try TempVault()
             let vault = temp.vault()
-            try vault.completeTask(blockID: "t8f3a", in: project)
+            try vault.completeTask(taskID: "t8f3a", in: project)
             try vault.appendToInbox(TaskItem(title: "確認"))
             for located in try vault.tasks(in: "Daily/2026-11-23.md") {
-                try vault.assignBlockID(to: located)
+                try vault.assignID(to: located)
             }
         }
         #expect(try TempVault.fixtureSnapshot() == snapshot)

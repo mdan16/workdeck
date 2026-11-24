@@ -76,19 +76,19 @@ public struct WorkLogEntry: Equatable, Sendable {
     public var end: Date
     public var title: String
     public var path: String
-    public var blockID: String
+    public var taskID: String
 
-    public init(start: Date, end: Date, title: String, path: String, blockID: String) {
+    public init(start: Date, end: Date, title: String, path: String, taskID: String) {
         self.start = start
         self.end = end
         self.title = title
         self.path = path
-        self.blockID = blockID
+        self.taskID = taskID
     }
 
     /// `- 09:30 - 10:00 [[Projects/demo#^t8f3a|タイトル]]`
     public func line(calendar: Calendar) -> String {
-        "- \(Self.timeRange(start, end, calendar)) [[\(Self.linkTarget(path))#^\(blockID)|\(Self.label(title))]]"
+        "- \(Self.timeRange(start, end, calendar)) [[\(Self.linkTarget(path))#^\(taskID)|\(Self.label(title))]]"
     }
 
     /// `09:30 - 10:00`

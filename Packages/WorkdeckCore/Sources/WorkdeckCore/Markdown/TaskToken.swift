@@ -51,14 +51,14 @@ enum TaskToken: Equatable, Sendable {
     case tag(String, raw: String)
     /// `signifier` と `gap` は元の書き方を保ち、日付を変えるときも日付の部分だけを差し替える。
     case date(DateField, TaskDate, signifier: String, gap: String)
-    case blockID(String)
+    case blockRef(String)
 
     var raw: String {
         switch self {
         case .space(let s), .text(let s), .extra(let s): s
         case .link(_, let raw), .tag(_, let raw): raw
         case .date(_, let date, let signifier, let gap): signifier + gap + date.description
-        case .blockID(let id): "^" + id
+        case .blockRef(let id): "^" + id
         }
     }
 

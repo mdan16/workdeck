@@ -15,17 +15,17 @@ struct InboxTests {
             created: vault.today
         ))
 
-        #expect(task.blockID == "tabcd")
+        #expect(task.taskID == "tabcd")
         let after = try temp.data("Inbox.md")
         #expect(after.starts(with: before))
         #expect(String(decoding: after.dropFirst(before.count), as: UTF8.self) ==
             "- [ ] Aさん API仕様の回答確認 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 ^tabcd\n")
     }
 
-    @Test func appendKeepsGivenBlockID() throws {
+    @Test func appendKeepsGivenTaskID() throws {
         let temp = try TempVault()
-        let task = try temp.vault().appendToInbox(TaskItem(title: "メモ", blockID: "tkeep"))
-        #expect(task.blockID == "tkeep")
+        let task = try temp.vault().appendToInbox(TaskItem(title: "メモ", taskID: "tkeep"))
+        #expect(task.taskID == "tkeep")
         #expect(try temp.text("Inbox.md").hasSuffix("- [ ] メモ ^tkeep\n"))
     }
 
@@ -64,7 +64,7 @@ struct InboxTests {
         for i in 0..<20 {
             try vault.appendToInbox(TaskItem(title: "メモ\(i)"))
         }
-        let ids = try vault.tasks(in: "Inbox.md").compactMap(\.task.blockID)
+        let ids = try vault.tasks(in: "Inbox.md").compactMap(\.task.taskID)
         #expect(Set(ids).count == ids.count)
     }
 }

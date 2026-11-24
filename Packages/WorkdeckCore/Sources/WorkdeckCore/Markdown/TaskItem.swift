@@ -34,7 +34,7 @@ public struct TaskItem: Equatable, Sendable {
         scheduled: TaskDate? = nil,
         due: TaskDate? = nil,
         created: TaskDate? = nil,
-        blockID: String? = nil
+        taskID: String? = nil
     ) {
         func singleLine(_ s: String) -> String {
             s.split(whereSeparator: \.isNewline).joined(separator: " ")
@@ -45,7 +45,7 @@ public struct TaskItem: Equatable, Sendable {
         if let scheduled { parts.append("\(DateField.scheduled.signifier) \(scheduled)") }
         if let due { parts.append("\(DateField.due.signifier) \(due)") }
         if let created { parts.append("\(DateField.created.signifier) \(created)") }
-        if let blockID { parts.append("^" + blockID) }
+        if let taskID { parts.append("^" + taskID) }
 
         self.init(line: "- [ ] " + parts.filter { !$0.isEmpty }.joined(separator: " "))!
     }
@@ -81,8 +81,8 @@ public struct TaskItem: Equatable, Sendable {
         }
     }
 
-    public var blockID: String? {
-        for case .blockID(let id) in tokens { return id }
+    public var taskID: String? {
+        for case .blockRef(let id) in tokens { return id }
         return nil
     }
 
@@ -123,20 +123,20 @@ public struct TaskItem: Equatable, Sendable {
         case (let index?, nil):
             remove(at: index)
         case (nil, let date?):
-            insert(.date(field, date, signifier: field.signifier, gap: " "), at: insertionIndex(beforeBlockID: true))
+            insert(.date(field, date, signifier: field.signifier, gap: " "), at: insertionIndex(beforeID: true))
         case (nil, nil):
             break
         }
     }
 
     /// ブロックIDは英数字と `-` だけを受け付ける。
-    public mutating func setBlockID(_ id: String) {
+    public mutating func setID(_ id: String) {
         precondition(!id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") },
                      "invalid block ID: \(id)")
-        if let index = tokens.firstIndex(where: { if case .blockID = $0 { true } else { false } }) {
-            tokens[index] = .blockID(id)
+        if let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }) {
+            tokens[index] = .blockRef(id)
         } else {
-            insert(.blockID(id), at: insertionIndex(beforeBlockID: false))
+            insert(.blockRef(id), at: insertionIndex(beforeID: false))
         }
     }
 
@@ -152,9 +152,9 @@ public struct TaskItem: Equatable, Sendable {
 
     // MARK: - 部品の追加と削除
 
-    /// 末尾の空白の手前（`beforeBlockID` なら、さらにブロックIDの手前）。
-    private func insertionIndex(beforeBlockID: Bool) -> Int {
-        if beforeBlockID, let index = tokens.firstIndex(where: { if case .blockID = $0 { true } else { false } }) {
+    /// 末尾の空白の手前（`beforeID` なら、さらにブロックIDの手前）。
+    private func insertionIndex(beforeID: Bool) -> Int {
+        if beforeID, let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }) {
             return index
         }
         var index = tokens.endIndex

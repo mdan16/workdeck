@@ -13,7 +13,7 @@ struct TaskLineParserTests {
         #expect(task.due == date("2026-11-30"))
         #expect(task.created == date("2026-11-22"))
         #expect(task.done == nil)
-        #expect(task.blockID == "t8f3a")
+        #expect(task.taskID == "t8f3a")
     }
 
     @Test func parsesDoneTask() throws {
@@ -29,7 +29,7 @@ struct TaskLineParserTests {
         #expect(task.tags == ["レビュー"])
         #expect(task.due == date("2026-11-28"))
         #expect(task.scheduled == date("2026-11-23"))
-        #expect(task.blockID == "t2k9m")
+        #expect(task.taskID == "t2k9m")
     }
 
     @Test func keepsOtherStatusCharacters() throws {
@@ -73,9 +73,9 @@ struct TaskLineParserTests {
         #expect(task.line == "- [ ] 不正 ⏳ 2026-13-40")
     }
 
-    @Test func blockIDOnlyAtEnd() throws {
-        #expect(TaskItem(line: "- [ ] ^abc 途中")?.blockID == nil)
-        #expect(TaskItem(line: "- [ ] 末尾 ^abc  ")?.blockID == "abc")
+    @Test func taskIDOnlyAtEnd() throws {
+        #expect(TaskItem(line: "- [ ] ^abc 途中")?.taskID == nil)
+        #expect(TaskItem(line: "- [ ] 末尾 ^abc  ")?.taskID == "abc")
     }
 
     @Test func indentedCheckboxIsATask() throws {

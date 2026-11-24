@@ -13,7 +13,7 @@ public struct InboxSaver: Sendable {
         schedule: CheckSlotSchedule = .standard,
         clock: any WorkdeckClock = SystemClock(),
         calendar: Calendar = .current,
-        idGenerator: BlockIDGenerator = BlockIDGenerator()
+        idGenerator: TaskIDGenerator = TaskIDGenerator()
     ) {
         vault = Vault(root: vaultRoot, clock: clock, calendar: calendar, idGenerator: idGenerator)
         state = StateStore(vaultRoot: vaultRoot, timeZone: calendar.timeZone)
@@ -25,9 +25,9 @@ public struct InboxSaver: Sendable {
     @discardableResult
     public func save(_ form: InboxForm) throws -> TaskItem {
         let task = try vault.appendToInbox(form.makeTask(today: vault.today))
-        if form.kind == .awaitingReply, let id = task.blockID {
+        if form.kind == .awaitingReply, let id = task.taskID {
             let due = schedule.date(for: form.slot, now: clock.now(), calendar: calendar)
-            try state.setCheck(blockID: id, due: due)
+            try state.setCheck(taskID: id, due: due)
         }
         return task
     }

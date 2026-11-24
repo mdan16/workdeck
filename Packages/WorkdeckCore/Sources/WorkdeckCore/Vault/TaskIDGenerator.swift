@@ -1,5 +1,5 @@
 /// `t` ＋ 英小文字・数字4文字のブロックIDを作る（`^` は含まない）。
-public struct BlockIDGenerator: Sendable {
+public struct TaskIDGenerator: Sendable {
     static let alphabet = Array("abcdefghijklmnopqrstuvwxyz0123456789")
     static let maxAttempts = 1000
 
@@ -23,6 +23,6 @@ public struct BlockIDGenerator: Sendable {
                 return id
             }
         }
-        throw VaultError.blockIDExhausted
+        throw VaultError.idExhausted
     }
 }

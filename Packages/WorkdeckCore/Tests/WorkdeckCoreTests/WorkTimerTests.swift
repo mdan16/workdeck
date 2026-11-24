@@ -17,8 +17,8 @@ struct WorkTimerTests {
                   idGenerator: SequenceCandidates(ids).generator)
     }
 
-    func task(_ temp: TempVault, _ blockID: String?) throws -> LocatedTask {
-        try #require(try temp.vault().tasks(in: project).first { $0.task.blockID == blockID })
+    func task(_ temp: TempVault, _ taskID: String?) throws -> LocatedTask {
+        try #require(try temp.vault().tasks(in: project).first { $0.task.taskID == taskID })
     }
 
     @Test func startAndStopRecordsToDailyNote() throws {
@@ -106,12 +106,12 @@ struct WorkTimerTests {
         #expect(try timer.start(task(temp, "t2k9m")).previous == .tooShort)
     }
 
-    @Test func taskWithoutBlockIDGetsOne() throws {
+    @Test func taskWithoutIDGetsOne() throws {
         let temp = try TempVault()
         try setUp(temp)
         let timer = timer(temp, TestClock(), ids: ["tnew1"])
         let session = try timer.start(task(temp, nil)).session
-        #expect(session.blockID == "tnew1")
+        #expect(session.taskID == "tnew1")
         #expect(try temp.text(project).contains("- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tnew1\n"))
     }
 
@@ -156,7 +156,7 @@ struct WorkTimerTests {
         #expect(try timer.current() == nil)
 
         try store.setMode(ModeState(mode: .normal, since: clock.now()))
-        #expect(try timer.start(task(temp, "t8f3a")).session.blockID == "t8f3a")
+        #expect(try timer.start(task(temp, "t8f3a")).session.taskID == "t8f3a")
     }
 
     @Test func dailyNoteOnlyInICloudCounts() throws {
@@ -173,7 +173,7 @@ struct WorkTimerTests {
         try timer(temp, clock).start(task(temp, "t8f3a"))
         // アプリを起動し直したつもりで、別のインスタンスから読む
         let session = try #require(try timer(temp, clock).current())
-        #expect(session.blockID == "t8f3a")
+        #expect(session.taskID == "t8f3a")
         #expect(session.startedAt == TempVault.fixedNow)
     }
 }
@@ -182,7 +182,7 @@ struct WorkLogTests {
     let calendar = TempVault.calendar
     let entry = WorkLogEntry(
         start: TempVault.fixedNow, end: TempVault.fixedNow + 1800,
-        title: "a|b [c]", path: "Inbox.md", blockID: "t1111")
+        title: "a|b [c]", path: "Inbox.md", taskID: "t1111")
 
     @Test func lineEscapesLinkCharacters() {
         #expect(entry.line(calendar: calendar) == "- 09:00 - 09:30 [[Inbox#^t1111|a｜b ［c］]]")

@@ -25,7 +25,7 @@ final class TempVault {
     }
 
     /// 2026-11-23 に固定した時計を使う。
-    func vault(idGenerator: BlockIDGenerator = BlockIDGenerator()) -> Vault {
+    func vault(idGenerator: TaskIDGenerator = TaskIDGenerator()) -> Vault {
         Vault(root: root, clock: FixedClock(Self.fixedNow), calendar: Self.calendar, idGenerator: idGenerator)
     }
 
@@ -68,8 +68,8 @@ final class SequenceCandidates: @unchecked Sendable {
         remaining = candidates
     }
 
-    var generator: BlockIDGenerator {
-        BlockIDGenerator { [self] in
+    var generator: TaskIDGenerator {
+        TaskIDGenerator { [self] in
             lock.withLock { remaining.removeFirst() }
         }
     }

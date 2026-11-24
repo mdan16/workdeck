@@ -51,9 +51,9 @@ final class TimerController {
                     let session = try workTimer.current()
                     let open = try Vault(root: root, clock: clock).allTasks()
                         .filter { $0.task.status == .open }
-                        .compactMap(\.task.blockID)
+                        .compactMap(\.task.taskID)
                     let checks = try StateStore(vaultRoot: root).checks()
-                    return (session, dueCheckCount(checks: checks, openBlockIDs: Set(open), now: clock.now()))
+                    return (session, dueCheckCount(checks: checks, openIDs: Set(open), now: clock.now()))
                 }
             }.value
             switch result {

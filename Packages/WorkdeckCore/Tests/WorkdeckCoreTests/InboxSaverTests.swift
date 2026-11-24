@@ -24,13 +24,13 @@ struct InboxSaverTests {
 
         let task = try saver(temp, ids: ["t0aa1"]).save(form)
 
-        #expect(task.blockID == "t0aa1")
+        #expect(task.taskID == "t0aa1")
         let after = try temp.data("Inbox.md")
         #expect(after.starts(with: before))
         #expect(try temp.text("Inbox.md").hasSuffix(
             "- [ ] Aさん API仕様の回答確認 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23 ^t0aa1\n"))
 
-        let due = try StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone).checkDue(blockID: "t0aa1")
+        let due = try StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone).checkDue(taskID: "t0aa1")
         #expect(due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 13)))
         #expect(try temp.text(".workdeck/state.json").contains(#""due" : "2026-11-23T13:00:00+09:00""#))
     }
@@ -62,8 +62,8 @@ struct StateStoreTests {
         """#)
 
         let store = StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone)
-        try store.setCheck(blockID: "t2222", due: TempVault.fixedNow)
-        try store.setCheck(blockID: "t1111", due: TempVault.fixedNow)
+        try store.setCheck(taskID: "t2222", due: TempVault.fixedNow)
+        try store.setCheck(taskID: "t1111", due: TempVault.fixedNow)
 
         let object = try #require(JSONSerialization.jsonObject(with: temp.data(StateStore.path)) as? [String: Any])
         #expect((object["future"] as? [String: Any])?["x"] as? [Int] == [1, 2])
@@ -77,13 +77,13 @@ struct StateStoreTests {
         try FileManager.default.createDirectory(at: temp.root.appending(path: ".workdeck"), withIntermediateDirectories: true)
         try temp.writeExternally(StateStore.path, "{ broken")
         #expect(throws: StateStoreError.invalidJSON) {
-            try StateStore(vaultRoot: temp.root).setCheck(blockID: "t1", due: TempVault.fixedNow)
+            try StateStore(vaultRoot: temp.root).setCheck(taskID: "t1", due: TempVault.fixedNow)
         }
         #expect(try temp.text(StateStore.path) == "{ broken")
     }
 
     @Test func missingFileMeansNoCheck() throws {
         let temp = try TempVault()
-        #expect(try StateStore(vaultRoot: temp.root).checkDue(blockID: "t1") == nil)
+        #expect(try StateStore(vaultRoot: temp.root).checkDue(taskID: "t1") == nil)
     }
 }

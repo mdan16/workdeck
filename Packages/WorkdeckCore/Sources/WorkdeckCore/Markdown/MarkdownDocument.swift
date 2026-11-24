@@ -72,7 +72,7 @@ public struct MarkdownDocument: Equatable, Sendable {
     }
 
     /// ファイル内のブロックID（タスク以外の行も含む）。
-    public var blockIDs: Set<String> {
+    public var taskIDs: Set<String> {
         var ids = Set<String>()
         for line in lines {
             guard let caret = line.content.lastIndex(of: "^") else { continue }

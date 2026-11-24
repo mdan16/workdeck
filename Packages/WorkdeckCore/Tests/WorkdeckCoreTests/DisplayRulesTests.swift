@@ -101,9 +101,9 @@ struct ModeStateStoreTests {
         try store.setTodayOrder(["b", "a"])
         #expect(try store.todayOrder() == ["b", "a"])
 
-        try store.setNextStep("  ログを見る ", blockID: "t1")
+        try store.setNextStep("  ログを見る ", taskID: "t1")
         #expect(try store.nextSteps() == ["t1": "ログを見る"])
-        try store.setNextStep(" ", blockID: "t1")
+        try store.setNextStep(" ", taskID: "t1")
         #expect(try store.nextSteps() == [:])
     }
 }

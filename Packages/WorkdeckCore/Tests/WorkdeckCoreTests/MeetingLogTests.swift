@@ -24,7 +24,7 @@ struct MeetingLogTests {
         try setUp(temp)
         let clock = TestClock()
         let timer = WorkTimer(vaultRoot: temp.root, clock: clock, calendar: TempVault.calendar)
-        let task = try #require(try temp.vault().tasks(in: project).first { $0.task.blockID == "t8f3a" })
+        let task = try #require(try temp.vault().tasks(in: project).first { $0.task.taskID == "t8f3a" })
         try timer.start(task)
         clock.advance(minutes: 20)
 

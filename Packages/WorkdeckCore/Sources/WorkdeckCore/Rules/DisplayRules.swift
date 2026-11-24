@@ -24,11 +24,11 @@ public enum DisplayRules {
         let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
 
         let ordered = candidates
-            .compactMap { located in located.task.blockID.flatMap { rank[$0] }.map { (located, $0) } }
+            .compactMap { located in located.task.taskID.flatMap { rank[$0] }.map { (located, $0) } }
             .sorted { $0.1 < $1.1 }
             .map(\.0)
         let unordered = candidates.enumerated()
-            .filter { $0.element.task.blockID.flatMap { rank[$0] } == nil }
+            .filter { $0.element.task.taskID.flatMap { rank[$0] } == nil }
             .sorted { a, b in
                 let x = a.element.task, y = b.element.task
                 if x.due != y.due { return (x.due ?? .distantFuture) < (y.due ?? .distantFuture) }
@@ -50,7 +50,7 @@ public enum DisplayRules {
     /// 時刻が来た返信確認を、古い順に。
     public static func dueChecks(_ tasks: [LocatedTask], checks: [String: Date], now: Date) -> [DueCheck] {
         tasks.compactMap { located in
-            guard isOpen(located.task), let id = located.task.blockID, let due = checks[id], due <= now else { return nil }
+            guard isOpen(located.task), let id = located.task.taskID, let due = checks[id], due <= now else { return nil }
             return DueCheck(task: located, due: due)
         }
         .sorted { $0.due < $1.due }
@@ -73,12 +73,12 @@ public enum DisplayRules {
     }
 
     /// 「今日」の中で1件を動かした後の並び順。表示中の順番すべてを保存する（並べていなかったものも、これで並べたことになる）。
-    public static func move(_ blockID: String, by offset: Int, in current: [String]) -> [String] {
-        guard let index = current.firstIndex(of: blockID) else { return current }
+    public static func move(_ taskID: String, by offset: Int, in current: [String]) -> [String] {
+        guard let index = current.firstIndex(of: taskID) else { return current }
         let target = min(max(index + offset, 0), current.count - 1)
         var result = current
         result.remove(at: index)
-        result.insert(blockID, at: target)
+        result.insert(taskID, at: target)
         return result
     }
 }

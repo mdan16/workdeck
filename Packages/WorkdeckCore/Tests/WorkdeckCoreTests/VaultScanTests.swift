@@ -40,7 +40,7 @@ struct VaultScanTests {
     @Test func dueChecks() {
         let now = TempVault.fixedNow
         let checks = ["t1": now - 60, "t2": now + 60, "t3": now - 1, "gone": now - 60]
-        #expect(dueCheckCount(checks: checks, openBlockIDs: ["t1", "t2", "t3"], now: now) == 2)
+        #expect(dueCheckCount(checks: checks, openIDs: ["t1", "t2", "t3"], now: now) == 2)
     }
 }
 
@@ -48,8 +48,8 @@ struct StateStoreTimerTests {
     @Test func timerRoundTripKeepsOtherKeys() throws {
         let temp = try TempVault()
         let store = StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone)
-        try store.setCheck(blockID: "t1", due: TempVault.fixedNow)
-        let session = TimerSession(blockID: "t8f3a", path: "Projects/demo-project.md", title: "x", startedAt: TempVault.fixedNow + 12)
+        try store.setCheck(taskID: "t1", due: TempVault.fixedNow)
+        let session = TimerSession(taskID: "t8f3a", path: "Projects/demo-project.md", title: "x", startedAt: TempVault.fixedNow + 12)
         try store.setTimer(session)
         #expect(try store.timer() == session)
         #expect(try store.checks() == ["t1": TempVault.fixedNow])

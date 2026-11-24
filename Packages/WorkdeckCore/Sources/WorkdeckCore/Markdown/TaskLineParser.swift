@@ -100,7 +100,7 @@ enum TaskLineParser {
             i = j
         }
 
-        markBlockID(&tokens)
+        markBlockRef(&tokens)
         markExtras(&tokens)
         return tokens
     }
@@ -165,14 +165,14 @@ enum TaskLineParser {
     }
 
     /// 行末（末尾の空白を除く）の `^id` だけをブロックIDとみなす。
-    private static func markBlockID(_ tokens: inout [TaskToken]) {
+    private static func markBlockRef(_ tokens: inout [TaskToken]) {
         guard let last = tokens.lastIndex(where: { !$0.isSpace }),
               case .text(let word) = tokens[last],
               word.first == "^"
         else { return }
         let id = word.dropFirst()
         guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return }
-        tokens[last] = .blockID(String(id))
+        tokens[last] = .blockRef(String(id))
     }
 
     /// 解釈しない Tasks の項目は、次に解釈できる項目が来るまでを1まとまりとして扱う（例：`🔁 every week`）。

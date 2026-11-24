@@ -20,14 +20,14 @@ public struct Vault: Sendable {
     public let root: URL
     private let clock: any WorkdeckClock
     let calendar: Calendar
-    private let idGenerator: BlockIDGenerator
+    private let idGenerator: TaskIDGenerator
     let access = CoordinatedFileAccess()
 
     public init(
         root: URL,
         clock: any WorkdeckClock = SystemClock(),
         calendar: Calendar = .current,
-        idGenerator: BlockIDGenerator = BlockIDGenerator()
+        idGenerator: TaskIDGenerator = TaskIDGenerator()
     ) {
         self.root = root.standardizedFileURL
         self.clock = clock
@@ -56,15 +56,15 @@ public struct Vault: Sendable {
 
     /// ブロックIDで1行を探し、`change` で変えた行だけを書き戻す。変更後のタスクを返す。
     @discardableResult
-    public func updateTask(blockID: String, in path: String, _ change: (inout TaskItem) throws -> Void) throws -> TaskItem {
+    public func updateTask(taskID: String, in path: String, _ change: (inout TaskItem) throws -> Void) throws -> TaskItem {
         var updated: TaskItem?
         try access.modify(try fileURL(path)) { data in
             guard let data else { throw VaultError.fileNotFound(path) }
             var document = try Self.document(data, path: path)
 
-            let matches = document.lines.indices.filter { TaskItem(line: document.lines[$0].content)?.blockID == blockID }
-            guard let index = matches.first else { throw VaultError.taskNotFound(blockID: blockID, path: path) }
-            guard matches.count == 1 else { throw VaultError.duplicateBlockID(blockID, path: path) }
+            let matches = document.lines.indices.filter { TaskItem(line: document.lines[$0].content)?.taskID == taskID }
+            guard let index = matches.first else { throw VaultError.taskNotFound(taskID: taskID, path: path) }
+            guard matches.count == 1 else { throw VaultError.duplicateID(taskID, path: path) }
 
             var task = TaskItem(line: document.lines[index].content)!
             try change(&task)
@@ -77,32 +77,32 @@ public struct Vault: Sendable {
     }
 
     @discardableResult
-    public func completeTask(blockID: String, in path: String) throws -> TaskItem {
+    public func completeTask(taskID: String, in path: String) throws -> TaskItem {
         let date = today
-        return try updateTask(blockID: blockID, in: path) { $0.markDone(on: date) }
+        return try updateTask(taskID: taskID, in: path) { $0.markDone(on: date) }
     }
 
     /// 一覧で選んだタスクを完了にする（`done` が false なら未完了に戻す）。
     /// ブロックIDのないタスクには、先にIDを付けてから書き換える。
     @discardableResult
     public func setDone(_ located: LocatedTask, _ done: Bool) throws -> TaskItem {
-        let blockID = try located.task.blockID ?? assignBlockID(to: located)
+        let taskID = try located.task.taskID ?? assignID(to: located)
         let date = today
-        return try updateTask(blockID: blockID, in: located.path) { task in
+        return try updateTask(taskID: taskID, in: located.path) { task in
             done ? task.markDone(on: date) : task.markOpen()
         }
     }
 
     @discardableResult
-    public func setScheduled(_ date: TaskDate?, blockID: String, in path: String) throws -> TaskItem {
-        try updateTask(blockID: blockID, in: path) { $0.scheduled = date }
+    public func setScheduled(_ date: TaskDate?, taskID: String, in path: String) throws -> TaskItem {
+        try updateTask(taskID: taskID, in: path) { $0.scheduled = date }
     }
 
     /// ブロックIDのないタスクに、ファイル内で重複しないIDを付ける。すでにあればそれを返す。
     ///
     /// 行番号だけでは外部の編集で別の行を指しうるため、`expected`（読んだときの行）と一致するときだけ書き換える。
     @discardableResult
-    public func assignBlockID(toLine line: Int, expected: String, in path: String) throws -> String {
+    public func assignID(toLine line: Int, expected: String, in path: String) throws -> String {
         var assigned: String?
         try access.modify(try fileURL(path)) { data in
             guard let data else { throw VaultError.fileNotFound(path) }
@@ -112,13 +112,13 @@ public struct Vault: Sendable {
                 throw VaultError.lineChanged(line: line, path: path)
             }
             guard var task = TaskItem(line: expected) else { throw VaultError.notATask(line: line, path: path) }
-            if let id = task.blockID {
+            if let id = task.taskID {
                 assigned = id
                 return nil
             }
 
-            let id = try idGenerator.generate(avoiding: document.blockIDs)
-            task.setBlockID(id)
+            let id = try idGenerator.generate(avoiding: document.taskIDs)
+            task.setID(id)
             document.lines[line].content = task.line
             assigned = id
             return document.data
@@ -127,8 +127,8 @@ public struct Vault: Sendable {
     }
 
     @discardableResult
-    public func assignBlockID(to task: LocatedTask) throws -> String {
-        try assignBlockID(toLine: task.line, expected: task.rawLine, in: task.path)
+    public func assignID(to task: LocatedTask) throws -> String {
+        try assignID(toLine: task.line, expected: task.rawLine, in: task.path)
     }
 
     // MARK: - 受け箱
@@ -140,8 +140,8 @@ public struct Vault: Sendable {
         let path = Self.inboxPath
         try access.modify(try fileURL(path)) { data in
             var document = try data.map { try Self.document($0, path: path) } ?? MarkdownDocument()
-            if written.blockID == nil {
-                written.setBlockID(try idGenerator.generate(avoiding: document.blockIDs))
+            if written.taskID == nil {
+                written.setID(try idGenerator.generate(avoiding: document.taskIDs))
             }
             document.append(written.line)
             return document.data

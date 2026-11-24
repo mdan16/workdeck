@@ -35,8 +35,8 @@ struct MarkdownDocumentTests {
         #expect(document.data == Data("a\r\nb\r\nc\r\n".utf8))
     }
 
-    @Test func blockIDs() throws {
+    @Test func taskIDs() throws {
         let document = try #require(MarkdownDocument(data: Data("- [ ] a ^t1\n本文 ^p-2 \nx^no\n^solo\n".utf8)))
-        #expect(document.blockIDs == ["t1", "p-2", "solo"])
+        #expect(document.taskIDs == ["t1", "p-2", "solo"])
     }
 }
