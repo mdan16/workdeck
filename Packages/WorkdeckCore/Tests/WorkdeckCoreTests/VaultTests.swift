@@ -87,6 +87,26 @@ struct VaultTests {
         #expect(try temp.text("dup.md") == "- [ ] a ^t1111\n- [ ] b ^t1111\n")
     }
 
+    @Test func setDoneAndUndo() throws {
+        let temp = try TempVault()
+        let before = try temp.text(project)
+        let vault = temp.vault(idGenerator: SequenceCandidates(["tdone"]).generator)
+        let located = try #require(try vault.tasks(in: project).first { $0.task.blockID == nil })
+
+        let done = try vault.setDone(located, true)
+        #expect(done.status == .done)
+        #expect(try temp.text(project) == before.replacingOccurrences(
+            of: "- [ ] 打ち上げのお店を探す 🍣 #雑務\n",
+            with: "- [x] 打ち上げのお店を探す 🍣 #雑務 ✅ 2026-11-23 ^tdone\n"))
+
+        // 戻すと、IDだけが残る
+        let reread = try #require(try vault.tasks(in: project).first { $0.task.blockID == "tdone" })
+        try vault.setDone(reread, false)
+        #expect(try temp.text(project) == before.replacingOccurrences(
+            of: "- [ ] 打ち上げのお店を探す 🍣 #雑務\n",
+            with: "- [ ] 打ち上げのお店を探す 🍣 #雑務 ^tdone\n"))
+    }
+
     // MARK: - ブロックIDの付与
 
     @Test func assignsUniqueBlockID() throws {

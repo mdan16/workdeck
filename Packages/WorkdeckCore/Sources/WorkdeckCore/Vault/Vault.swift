@@ -82,6 +82,17 @@ public struct Vault: Sendable {
         return try updateTask(blockID: blockID, in: path) { $0.markDone(on: date) }
     }
 
+    /// 一覧で選んだタスクを完了にする（`done` が false なら未完了に戻す）。
+    /// ブロックIDのないタスクには、先にIDを付けてから書き換える。
+    @discardableResult
+    public func setDone(_ located: LocatedTask, _ done: Bool) throws -> TaskItem {
+        let blockID = try located.task.blockID ?? assignBlockID(to: located)
+        let date = today
+        return try updateTask(blockID: blockID, in: located.path) { task in
+            done ? task.markDone(on: date) : task.markOpen()
+        }
+    }
+
     @discardableResult
     public func setScheduled(_ date: TaskDate?, blockID: String, in path: String) throws -> TaskItem {
         try updateTask(blockID: blockID, in: path) { $0.scheduled = date }

@@ -45,6 +45,7 @@ final class InboxPanelController {
             ClipboardSuggestion.make(text: $0.text, copiedAt: $0.copiedAt, now: clock.now())
         }
         model.reset(form: InboxForm(suggestion: suggestion), needsVault: settings.vaultURL == nil)
+        model.board.clearDone()
         model.board.reload()
 
         let panel = self.panel ?? makePanel()
@@ -100,6 +101,12 @@ final class InboxPanelController {
 
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command) {
+            // 一覧で ⌘Enter を押したら、選んでいるタスクを完了にする（もう一度押すと戻す）
+            if model.focus == .board, !model.needsVault,
+               [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)) {
+                model.board.toggleDoneSelected()
+                return true
+            }
             // ⌘1〜⌘4 でモードを切り替える
             if let digit = event.charactersIgnoringModifiers.flatMap(Int.init), (1...WorkMode.allCases.count).contains(digit) {
                 model.board.mode.select(WorkMode.allCases[digit - 1])

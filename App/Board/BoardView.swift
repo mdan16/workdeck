@@ -194,9 +194,13 @@ struct BoardView: View {
     }
 
     private func taskRow(_ task: LocatedTask, badge: String? = nil) -> some View {
-        HStack(spacing: 6) {
-            Text(task.task.title).lineLimit(1)
-            if let badge {
+        let done = board.isDone(task)
+        return HStack(spacing: 6) {
+            Text(task.task.title)
+                .lineLimit(1)
+                .strikethrough(done)
+                .foregroundStyle(done ? .secondary : .primary)
+            if let badge, !done {
                 Text(badge)
                     .font(.caption2)
                     .padding(.horizontal, 5)

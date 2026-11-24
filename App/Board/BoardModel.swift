@@ -15,6 +15,8 @@ final class BoardModel {
     private(set) var message: String?
     /// 選べるタスク（`selectable`）の中で選んでいる位置。
     var selection = 0
+    /// パネルを開いているあいだに完了にしたタスク（パス#ブロックID）。閉じるまでは取り消し線で残す。
+    private(set) var doneKeys: Set<String> = []
     var nextStepDraft = ""
     var meetingTitleDraft = ""
 
@@ -39,12 +41,23 @@ final class BoardModel {
 
     // MARK: - 区画
 
+    /// 表示に使うタスク。パネルを開いているあいだに完了にしたものは、未完了として扱って一覧に残す。
+    private var shownTasks: [LocatedTask] {
+        guard !doneKeys.isEmpty else { return tasks }
+        return tasks.map { located in
+            guard located.task.status == .done, isDone(located) else { return located }
+            var copy = located
+            copy.task.markOpen()
+            return copy
+        }
+    }
+
     var dueChecks: [DueCheck] {
-        DisplayRules.dueChecks(tasks, checks: checks, now: clock.now())
+        DisplayRules.dueChecks(shownTasks, checks: checks, now: clock.now())
     }
 
     var todayAll: [LocatedTask] {
-        DisplayRules.today(tasks, today: today, order: order)
+        DisplayRules.today(shownTasks, today: today, order: order)
     }
 
     /// 一覧にいるあいだは「今日」をすべて出す（隠れていたタスクも並べ替えられるようにするため）。
@@ -55,9 +68,18 @@ final class BoardModel {
         showsAllToday ? todayAll : Array(todayAll.prefix(DisplayRules.todayLimit))
     }
 
-    var waiting: [LocatedTask] { DisplayRules.waiting(tasks) }
-    var inbox: [LocatedTask] { DisplayRules.inbox(tasks) }
-    var tomorrow: [LocatedTask] { DisplayRules.tomorrow(tasks, today: today) }
+    var waiting: [LocatedTask] { DisplayRules.waiting(shownTasks) }
+    var inbox: [LocatedTask] { DisplayRules.inbox(shownTasks) }
+    var tomorrow: [LocatedTask] { DisplayRules.tomorrow(shownTasks, today: today) }
+
+    /// パネルを開いているあいだに完了にしたか。
+    func isDone(_ located: LocatedTask) -> Bool {
+        Self.doneKey(path: located.path, blockID: located.task.blockID).map(doneKeys.contains) ?? false
+    }
+
+    private static func doneKey(path: String, blockID: String?) -> String? {
+        blockID.map { path + "#" + $0 }
+    }
 
     /// 計測中のタスク（今の1件）。
     var current: LocatedTask? {
@@ -123,6 +145,38 @@ final class BoardModel {
                 message = nil
             case .failure(let error):
                 message = "読み込めませんでした（\(error)）"
+            }
+        }
+    }
+
+    /// パネルを開き直したら、完了にしたタスクは一覧から消す。
+    func clearDone() {
+        doneKeys = []
+    }
+
+    /// 選んでいるタスクを完了にする。完了にしたものなら未完了に戻す。
+    /// 計測中のタスクを完了にしたときは、タイマーも止めて記録する。
+    func toggleDoneSelected() {
+        guard let target = selected, let root = settings.vaultURL else { return }
+        let wasDone = isDone(target)
+        let clock = clock
+        Task {
+            let result = await Task.detached { Result { try Vault(root: root, clock: clock).setDone(target, !wasDone) } }.value
+            switch result {
+            case .success(let item):
+                if let key = Self.doneKey(path: target.path, blockID: item.blockID) {
+                    if wasDone { doneKeys.remove(key) } else { doneKeys.insert(key) }
+                }
+                if !wasDone, let session = timer.session, session.path == target.path, session.blockID == item.blockID {
+                    timer.stop()
+                }
+                reload()
+            case .failure(VaultError.lineChanged):
+                // 読んだあとにファイルが変わっていた（他のアプリでの編集や、計測を始めてIDが付いたなど）
+                message = "ファイルが変わっていたので読み直しました。もう一度押してください"
+                reload()
+            case .failure(let error):
+                message = wasDone ? "未完了に戻せませんでした（\(error)）" : "完了にできませんでした（\(error)）"
             }
         }
     }
