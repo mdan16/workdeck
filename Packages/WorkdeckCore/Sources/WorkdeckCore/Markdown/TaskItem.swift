@@ -149,21 +149,6 @@ public struct TaskItem: Equatable, Sendable {
         }
     }
 
-    /// 行末のブロックID（`^id`）を外す。
-    public mutating func removeBlockRef() {
-        if let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }) {
-            remove(at: index)
-        }
-    }
-
-    /// 行末のブロックID（`^id`）を、同じ値の 🆔 に置き換える。
-    public mutating func convertBlockRefToTaskID() {
-        guard let index = tokens.firstIndex(where: { if case .blockRef = $0 { true } else { false } }),
-              case .blockRef(let id) = tokens[index]
-        else { return }
-        tokens[index] = .taskID(id, signifier: "🆔", gap: " ")
-    }
-
     public mutating func markDone(on date: TaskDate) {
         statusCharacter = "x"
         setDate(.done, date)

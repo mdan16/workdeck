@@ -55,16 +55,6 @@ struct TaskIDFieldTests {
         #expect(task.line == "- [ ] 古い ⏳ 2026-11-24 🆔 again678 ^tm3rt")
     }
 
-    @Test func convertAndRemoveBlockRef() throws {
-        var converted = try #require(TaskItem(line: "- [ ] 古い ⏳ 2026-11-24 ^tm3rt"))
-        converted.convertBlockRefToTaskID()
-        #expect(converted.line == "- [ ] 古い ⏳ 2026-11-24 🆔 tm3rt")
-
-        var removed = try #require(TaskItem(line: "- [ ] 両方 🆔 muxeqkqe ^tm3rt"))
-        removed.removeBlockRef()
-        #expect(removed.line == "- [ ] 両方 🆔 muxeqkqe")
-    }
-
     @Test func fileIDsIncludeTaskIDs() throws {
         let document = try #require(MarkdownDocument(data: Data("- [ ] a 🆔 muxeqn27\n- [ ] b ^t1\n本文 ^p2\n".utf8)))
         #expect(document.taskIDs == ["muxeqn27", "t1", "p2"])
