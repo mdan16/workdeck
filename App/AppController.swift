@@ -93,6 +93,57 @@ final class AppController {
         shortcutRegistered = HotKeyCenter.shared.register(settings.shortcut)
     }
 
+    /// 以前の workdeck が付けた `^tXXXX` を 🆔 に移し替える。書き換える数を見せて確かめてから行う。
+    func migrateIDs() {
+        guard let root = settings.vaultURL else { return }
+        Task {
+            let planned = await Task.detached { Result { try IDMigration.plan(Vault(root: root)) } }.value
+            NSApp.activate()
+            let report: IDMigration.Report
+            switch planned {
+            case .success(let value):
+                report = value
+            case .failure(let error):
+                showAlert("Vaultを読み込めませんでした", detail: "\(error)")
+                return
+            }
+            guard !report.isEmpty else {
+                showAlert("移し替える ID はありません", detail: "^t から始まる5文字のブロックIDは見つかりませんでした。")
+                return
+            }
+
+            let alert = NSAlert()
+            alert.messageText = "^t から始まる ID を 🆔 に移し替えます"
+            var detail = "タスク \(report.converted + report.removed)件と、作業時間の記録 \(report.workLogLines)行を書き換えます（\(report.files.count)ファイル）。"
+            if report.otherReferences > 0 {
+                detail += "\n\nノートの中に #^tXXXX へのリンクが \(report.otherReferences)件あります。移し替えるとリンクが切れます。"
+            }
+            alert.informativeText = detail
+            alert.addButton(withTitle: "移し替える")
+            alert.addButton(withTitle: "やめる")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+            let result = await Task.detached {
+                Result { try IDMigration.run(Vault(root: root), state: StateStore(vaultRoot: root)) }
+            }.value
+            switch result {
+            case .success(let done):
+                showAlert("移し替えました", detail: "タスク \(done.converted + done.removed)件と、作業時間の記録 \(done.workLogLines)行を書き換えました。")
+                timer.reload()
+                board.reload()
+            case .failure(let error):
+                showAlert("移し替えられませんでした", detail: "途中まで書き換えたファイルがあります。もう一度実行すると続きから移し替えます。\n\n\(error)")
+            }
+        }
+    }
+
+    private func showAlert(_ message: String, detail: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = detail
+        alert.runModal()
+    }
+
     func chooseVault() {
         NSApp.activate()
         let panel = NSOpenPanel()

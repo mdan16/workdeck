@@ -39,6 +39,10 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            LabeledContent("以前の ID") {
+                Button("^tXXXX を 🆔 に移し替える…") { controller.migrateIDs() }
+                    .disabled(controller.settings.vaultURL == nil)
+            }
             Picker("小窓の位置", selection: Binding(
                 get: { controller.settings.miniWindowCorner },
                 set: { controller.setMiniWindowCorner($0) }

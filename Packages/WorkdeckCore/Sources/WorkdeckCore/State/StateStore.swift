@@ -145,6 +145,34 @@ public struct StateStore: Sendable {
         }
     }
 
+    // MARK: - ID の付け替え
+
+    /// 古い ID → 新しい ID に付け替える（確認枠、「次の1手」、「今日」の並び順、タイマー）。
+    public func renameIDs(_ renamed: [String: String]) throws {
+        guard !renamed.isEmpty else { return }
+        try update { root in
+            for key in ["checks", "nextSteps"] {
+                guard var entries = root[key] as? [String: Any] else { continue }
+                for (old, new) in renamed {
+                    if let value = entries.removeValue(forKey: old), entries[new] == nil {
+                        entries[new] = value
+                    }
+                }
+                root[key] = entries
+            }
+            if let order = root["todayOrder"] as? [String] {
+                var seen = Set<String>()
+                root["todayOrder"] = order.map { renamed[$0] ?? $0 }.filter { seen.insert($0).inserted }
+            }
+            if var timer = root["timer"] as? [String: Any],
+               let id = (timer["taskID"] ?? timer["blockID"]) as? String, let new = renamed[id] {
+                timer["taskID"] = new
+                timer["blockID"] = nil
+                root["timer"] = timer
+            }
+        }
+    }
+
     // MARK: - 読み書き
 
     private func read() throws -> [String: Any] {
