@@ -11,6 +11,7 @@ final class InboxPanelController {
     private let clock: any WorkdeckClock
     private let chooseVault: () -> Void
     private let pickTask: () -> Void
+    private let chooseMeetingNote: () -> Void
     let model: InboxPanelModel
 
     private var panel: InputPanel?
@@ -19,13 +20,14 @@ final class InboxPanelController {
 
     init(
         settings: AppSettings, clipboard: ClipboardWatcher, clock: any WorkdeckClock, board: BoardModel,
-        chooseVault: @escaping () -> Void, pickTask: @escaping () -> Void
+        chooseVault: @escaping () -> Void, pickTask: @escaping () -> Void, chooseMeetingNote: @escaping () -> Void
     ) {
         self.settings = settings
         self.clipboard = clipboard
         self.clock = clock
         self.chooseVault = chooseVault
         self.pickTask = pickTask
+        self.chooseMeetingNote = chooseMeetingNote
         model = InboxPanelModel(clock: clock, board: board)
     }
 
@@ -130,6 +132,10 @@ final class InboxPanelController {
             guard keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter else { return false }
             model.board.saveNextStep()
             return true
+        case .meetingTitle:
+            guard keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter else { return false }
+            model.board.saveMeetingTitle()
+            return true
         case .form:
             break
         }
@@ -181,6 +187,8 @@ final class InboxPanelController {
             model.titleFocusRequest += 1
         case .nextStep:
             model.nextStepFocusRequest += 1
+        case .meetingTitle:
+            model.meetingTitleFocusRequest += 1
         case .form, .board:
             panel?.makeFirstResponder(nil)
         }
@@ -224,7 +232,7 @@ final class InboxPanelController {
             self?.pickTask()
         } chooseMeetingNote: { [weak self] in
             self?.close()
-            self?.model.board.mode.select(.meeting)
+            self?.chooseMeetingNote()
         }
         // NSHostingController にウィンドウの大きさを任せると、リンクの札の更新でレイアウトが
         // 再帰して落ちるため、大きさは resize(height:) で自前で合わせる

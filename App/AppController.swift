@@ -15,7 +15,8 @@ final class AppController {
     @ObservationIgnored private(set) lazy var inboxPanel = InboxPanelController(
         settings: settings, clipboard: clipboard, clock: clock, board: board,
         chooseVault: { [weak self] in self?.chooseVault() },
-        pickTask: { [weak self] in self?.taskPicker.show() }
+        pickTask: { [weak self] in self?.taskPicker.show() },
+        chooseMeetingNote: { [weak self] in self?.meetingNotePicker.show() }
     )
     @ObservationIgnored private(set) lazy var taskPicker = Pickers.task(settings: settings, timer: timer, clock: clock)
     @ObservationIgnored private(set) lazy var meetingNotePicker = Pickers.meetingNote(settings: settings, mode: mode)
@@ -47,7 +48,6 @@ final class AppController {
         }
         shortcutRegistered = HotKeyCenter.shared.register(settings.shortcut)
         timer.start()
-        mode.onChooseMeetingNote = { [weak self] in self?.meetingNotePicker.show() }
         mode.onNeedsTask = { [weak self] in self?.taskPicker.show() }
         mode.onFocusEnded = { [weak self] in
             guard let self else { return }

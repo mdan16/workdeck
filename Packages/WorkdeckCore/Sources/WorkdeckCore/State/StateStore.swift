@@ -102,7 +102,9 @@ public struct StateStore: Sendable {
               let mode = (entry["mode"] as? String).flatMap(WorkMode.init(rawValue:)),
               let since = (entry["since"] as? String).flatMap({ formatter.date(from: $0) })
         else { return nil }
-        return ModeState(mode: mode, since: since, meetingNote: entry["meetingNote"] as? String)
+        return ModeState(
+            mode: mode, since: since,
+            meetingNote: entry["meetingNote"] as? String, meetingTitle: entry["meetingTitle"] as? String)
     }
 
     public func setMode(_ state: ModeState) throws {
@@ -111,6 +113,7 @@ public struct StateStore: Sendable {
             entry["mode"] = state.mode.rawValue
             entry["since"] = formatter.string(from: state.since)
             entry["meetingNote"] = state.meetingNote
+            entry["meetingTitle"] = state.meetingTitle
             root["mode"] = entry
         }
     }

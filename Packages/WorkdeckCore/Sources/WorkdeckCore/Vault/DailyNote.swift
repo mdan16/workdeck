@@ -88,17 +88,71 @@ public struct WorkLogEntry: Equatable, Sendable {
 
     /// `- 09:30 - 10:00 [[Projects/demo#^t8f3a|タイトル]]`
     public func line(calendar: Calendar) -> String {
+        "- \(Self.timeRange(start, end, calendar)) [[\(Self.linkTarget(path))#^\(blockID)|\(Self.label(title))]]"
+    }
+
+    /// `09:30 - 10:00`
+    static func timeRange(_ start: Date, _ end: Date, _ calendar: Calendar) -> String {
         func time(_ date: Date) -> String {
             let c = calendar.dateComponents([.hour, .minute], from: date)
             return String(format: "%02d:%02d", c.hour!, c.minute!)
         }
-        let note = path.hasSuffix(".md") ? String(path.dropLast(3)) : path
-        // リンクの区切りになる文字は、見た目の近い全角に置き換える
-        let label = title
+        return "\(time(start)) - \(time(end))"
+    }
+
+    static func linkTarget(_ path: String) -> String {
+        path.hasSuffix(".md") ? String(path.dropLast(3)) : path
+    }
+
+    /// リンクの区切りになる文字は、見た目の近い全角に置き換える
+    static func label(_ text: String) -> String {
+        text
             .replacingOccurrences(of: "|", with: "｜")
             .replacingOccurrences(of: "[", with: "［")
             .replacingOccurrences(of: "]", with: "］")
-        return "- \(time(start)) - \(time(end)) [[\(note)#^\(blockID)|\(label)]]"
+    }
+}
+
+/// 会議モードの記録1件。タイマーの記録と同じ `## 作業時間` に、`#会議` を付けて書く。
+public struct MeetingLogEntry: Equatable, Sendable {
+    /// 会議の行の目印。工数をカレンダーから取るとき、タイマーの作業時間と区別するために使う。
+    public static let tag = "#会議"
+
+    public var start: Date
+    public var end: Date
+    /// 任意で付けた会議の名前。
+    public var title: String?
+    /// 会議メモの、Vault からの相対パス。
+    public var note: String?
+
+    public init(start: Date, end: Date, title: String? = nil, note: String? = nil) {
+        self.start = start
+        self.end = end
+        self.title = title
+        self.note = note
+    }
+
+    /// `- 10:00 - 10:45 [[Meetings/定例|会議名]] #会議`。名前がなければメモの名前、メモもなければ「会議」。
+    public func line(calendar: Calendar) -> String {
+        let range = WorkLogEntry.timeRange(start, end, calendar)
+        let name = title.flatMap { $0.trimmingWhitespace.isEmpty ? nil : $0.trimmingWhitespace }
+        guard let note else {
+            return "- \(range) \(name ?? "会議") \(Self.tag)"
+        }
+        let target = WorkLogEntry.linkTarget(note)
+        let fallback = target.split(separator: "/").last.map(String.init) ?? target
+        return "- \(range) [[\(target)|\(WorkLogEntry.label(name ?? fallback))]] \(Self.tag)"
+    }
+}
+
+/// デイリーノートの「## 作業時間」の合計。`#会議` の付いた行は会議として分ける。
+public struct WorkLogTotals: Equatable, Sendable {
+    public var work: TimeInterval
+    public var meeting: TimeInterval
+
+    public init(work: TimeInterval = 0, meeting: TimeInterval = 0) {
+        self.work = work
+        self.meeting = meeting
     }
 }
 

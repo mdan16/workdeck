@@ -120,9 +120,9 @@ struct MiniWindowView: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(timer.session?.title ?? "タイマー停止中")
+                Text(timer.session?.title ?? meetingTitle ?? "タイマー停止中")
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(timer.session == nil ? .secondary : .primary)
+                    .foregroundStyle(timer.session == nil && meetingTitle == nil ? .secondary : .primary)
                     .lineLimit(1)
                 HStack(spacing: 8) {
                     if let text = mode.message {
@@ -135,6 +135,8 @@ struct MiniWindowView: View {
                     } else {
                         if let session = timer.session {
                             elapsed(since: session.startedAt)
+                        } else if mode.state.mode == .meeting {
+                            elapsed(since: mode.state.since)
                         }
                         modeLabel
                         Text("待ち \(timer.waitingCount)")
@@ -161,6 +163,12 @@ struct MiniWindowView: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.25)))
         .contentShape(Rectangle())
         .onTapGesture(perform: openInbox)
+    }
+
+    /// 会議モードの間に出す会議の名前（名前がなければ会議メモの名前）。
+    private var meetingTitle: String? {
+        guard mode.state.mode == .meeting else { return nil }
+        return mode.state.meetingTitle ?? mode.state.meetingNote.map(Pickers.noteName) ?? "会議中"
     }
 
     /// モード。集中モードでは残り時間も出す。

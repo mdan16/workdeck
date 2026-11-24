@@ -10,12 +10,13 @@ final class BoardModel {
     private(set) var checks: [String: Date] = [:]
     private(set) var order: [String] = []
     private(set) var nextSteps: [String: String] = [:]
-    private(set) var workLogTotal: TimeInterval = 0
+    private(set) var workLogTotals = WorkLogTotals()
     private(set) var loading = false
     private(set) var message: String?
     /// 選べるタスク（`selectable`）の中で選んでいる位置。
     var selection = 0
     var nextStepDraft = ""
+    var meetingTitleDraft = ""
 
     let mode: ModeController
     let timer: TimerController
@@ -29,7 +30,7 @@ final class BoardModel {
         self.clock = clock
     }
 
-    /// 会議・締めの一覧に出す最大件数（区画ごと）。
+    /// 締めの一覧に出す最大件数（区画ごと）。
     static let listLimit = 8
 
     var today: TaskDate {
@@ -57,7 +58,6 @@ final class BoardModel {
     var waiting: [LocatedTask] { DisplayRules.waiting(tasks) }
     var inbox: [LocatedTask] { DisplayRules.inbox(tasks) }
     var tomorrow: [LocatedTask] { DisplayRules.tomorrow(tasks, today: today) }
-    var meetingTasks: [LocatedTask] { DisplayRules.meeting(tasks, participants: mode.participants) }
 
     /// 計測中のタスク（今の1件）。
     var current: LocatedTask? {
@@ -73,8 +73,7 @@ final class BoardModel {
     var selectable: [LocatedTask] {
         switch mode.mode {
         case .normal: dueChecks.map(\.task) + todayShown
-        case .focus: []
-        case .meeting: Array(meetingTasks.prefix(Self.listLimit))
+        case .focus, .meeting: []
         case .closing: [inbox, waiting, tomorrow].flatMap { $0.prefix(Self.listLimit) }
         }
     }
@@ -106,19 +105,20 @@ final class BoardModel {
                     let state = StateStore(vaultRoot: root)
                     return (
                         try vault.allTasks(), try state.checks(), try state.todayOrder(), try state.nextSteps(),
-                        try vault.workLogTotal(on: today, location: location)
+                        try vault.workLogTotals(on: today, location: location)
                     )
                 }
             }.value
             loading = false
             switch result {
-            case .success(let (tasks, checks, order, nextSteps, total)):
+            case .success(let (tasks, checks, order, nextSteps, totals)):
                 self.tasks = tasks
                 self.checks = checks
                 self.order = order
                 self.nextSteps = nextSteps
-                workLogTotal = total
+                workLogTotals = totals
                 nextStepDraft = currentNextStep ?? ""
+                meetingTitleDraft = mode.state.meetingTitle ?? ""
                 selection = min(selection, max(selectable.count - 1, 0))
                 message = nil
             case .failure(let error):
@@ -163,6 +163,11 @@ final class BoardModel {
                 message = "並べ替えられませんでした（\(error)）"
             }
         }
+    }
+
+    /// 会議の名前を保存する。
+    func saveMeetingTitle() {
+        mode.setMeetingTitle(meetingTitleDraft)
     }
 
     /// 計測中のタスクの「次の1手」を保存する。

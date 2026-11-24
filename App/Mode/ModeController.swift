@@ -5,14 +5,12 @@ import WorkdeckCore
 /// 今のモードと、切り替えたときの動き。
 ///
 /// - 集中：設定したショートカット（ショートカットアプリ）で通知を止め、50分を数える。計測中でなければタスクを選ぶ
-/// - 会議：会議メモを選んで Obsidian で開き、参加者を覚える
+/// - 会議：作業のタイマーを止める。会議メモと名前は会議モードの間に選べる。抜けたら `## 作業時間` に `#会議` 付きで記録する
 /// - 締め：タイマーを止める
 @MainActor
 @Observable
 final class ModeController {
     private(set) var state: ModeState
-    /// 会議モードの参加者。
-    private(set) var participants: [String] = []
     /// 失敗したときに小窓に出す文言。
     private(set) var message: String?
 
@@ -23,8 +21,6 @@ final class ModeController {
     @ObservationIgnored var onFocusEnded: (() -> Void)?
     /// 集中モードにしたが計測中のタスクがないとき。
     @ObservationIgnored var onNeedsTask: (() -> Void)?
-    /// 会議モードにするとき（会議メモを選ぶ）。
-    @ObservationIgnored var onChooseMeetingNote: (() -> Void)?
     @ObservationIgnored private var focusEndTimer: Timer?
 
     init(settings: AppSettings, timer: TimerController, clock: any WorkdeckClock) {
@@ -40,53 +36,103 @@ final class ModeController {
     func load() {
         guard let root = settings.vaultURL else { return }
         Task {
-            let result = await Task.detached { Result { try ModeController.read(root) } }.value
-            if case .success(let (state, participants)) = result, let state {
+            let result = await Task.detached { Result { try StateStore(vaultRoot: root).mode() } }.value
+            if case .success(let state?) = result {
                 self.state = state
-                self.participants = participants
                 scheduleFocusEnd()
             }
         }
     }
 
-    /// モードを切り替える。会議モードは会議メモを選んでから切り替わる。
+    /// モードを切り替える。会議モードには、今日のデイリーノートがあるときだけ入る。
     func select(_ mode: WorkMode) {
-        guard mode != state.mode || mode == .meeting else { return }
+        guard mode != state.mode else { return }
         switch mode {
         case .meeting:
-            onChooseMeetingNote?()
+            Task { await startMeeting() }
         case .focus:
-            apply(ModeState(mode: .focus, since: clock.now()), participants: [])
+            apply(ModeState(mode: .focus, since: clock.now()))
             if timer.session == nil {
                 onNeedsTask?()
             }
         case .closing:
-            apply(ModeState(mode: .closing, since: clock.now()), participants: [])
+            apply(ModeState(mode: .closing, since: clock.now()))
             timer.stop()
         case .normal:
-            apply(ModeState(mode: .normal, since: clock.now()), participants: [])
+            apply(ModeState(mode: .normal, since: clock.now()))
         }
     }
 
-    /// 会議メモを選んで会議モードにする。メモは Obsidian で開く。
-    func startMeeting(_ note: MeetingNote) async -> String? {
-        apply(ModeState(mode: .meeting, since: clock.now(), meetingNote: note.path), participants: note.participants)
-        openInObsidian(note.path)
+    /// 作業のタイマーを止めてから会議モードにする。
+    private func startMeeting() async {
+        guard let root = settings.vaultURL else { return }
+        let clock = clock
+        let result = await Task.detached { Result { try MeetingLog(vaultRoot: root, clock: clock).start() } }.value
+        switch result {
+        case .success(let stopped):
+            apply(ModeState(mode: .meeting, since: clock.now()))
+            timer.reload()
+            if stopped == .tooShort {
+                show("1分未満のため、作業は記録しませんでした")
+            }
+        case .failure(WorkTimerError.dailyNoteMissing(let path)):
+            show("今日のデイリーノート（\(path)）がありません。Obsidianで作ってから始めてください")
+        case .failure(let error):
+            show("会議モードにできませんでした（\(error)）")
+        }
+    }
+
+    /// 会議メモを選ぶ。メモは Obsidian で開く。
+    func chooseMeetingNote(_ path: String) async -> String? {
+        guard state.mode == .meeting else { return "会議モードではありません" }
+        var next = state
+        next.meetingNote = path
+        state = next
+        save(next)
+        openInObsidian(path)
         return nil
     }
 
-    private func apply(_ next: ModeState, participants: [String]) {
-        let previous = state.mode
+    /// 会議の名前を付ける。空なら消す。
+    func setMeetingTitle(_ title: String) {
+        guard state.mode == .meeting else { return }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var next = state
+        next.meetingTitle = trimmed.isEmpty ? nil : trimmed
         state = next
-        self.participants = participants
-        if previous == .focus, next.mode != .focus {
+        save(next)
+    }
+
+    private func apply(_ next: ModeState) {
+        let previous = state
+        state = next
+        if previous.mode == .focus, next.mode != .focus {
             runShortcut(settings.focusOffShortcut)
         }
-        if next.mode == .focus, previous != .focus {
+        if next.mode == .focus, previous.mode != .focus {
             runShortcut(settings.focusOnShortcut)
+        }
+        if previous.mode == .meeting, next.mode != .meeting {
+            recordMeeting(previous)
         }
         scheduleFocusEnd()
         save(next)
+    }
+
+    private func recordMeeting(_ meeting: ModeState) {
+        guard let root = settings.vaultURL else { return }
+        let clock = clock
+        Task {
+            let result = await Task.detached { Result { try MeetingLog(vaultRoot: root, clock: clock).finish(meeting) } }.value
+            switch result {
+            case .success(nil):
+                show("1分未満のため、会議は記録しませんでした")
+            case .success:
+                break
+            case .failure(let error):
+                show("会議を記録できませんでした（\(error)）")
+            }
+        }
     }
 
     private func save(_ state: ModeState) {
@@ -152,11 +198,5 @@ final class ModeController {
             try? await Task.sleep(for: .seconds(5))
             if message == text { message = nil }
         }
-    }
-
-    nonisolated private static func read(_ root: URL) throws -> (ModeState?, [String]) {
-        let state = try StateStore(vaultRoot: root).mode()
-        let participants = try state?.meetingNote.map { try Vault(root: root).participants(in: $0) } ?? []
-        return (state, participants)
     }
 }

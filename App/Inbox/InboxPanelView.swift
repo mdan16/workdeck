@@ -11,6 +11,7 @@ struct InboxPanelView: View {
 
     @FocusState private var titleFocused: Bool
     @FocusState private var nextStepFocused: Bool
+    @FocusState private var meetingTitleFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -24,6 +25,7 @@ struct InboxPanelView: View {
                     board: model.board,
                     focused: model.focus == .board,
                     nextStepFocused: $nextStepFocused,
+                    meetingTitleFocused: $meetingTitleFocused,
                     pickTask: pickTask,
                     chooseMeetingNote: chooseMeetingNote
                 )
@@ -53,6 +55,14 @@ struct InboxPanelView: View {
         .onChange(of: nextStepFocused) {
             if nextStepFocused {
                 model.boardFocus = .nextStep
+            }
+        }
+        .onChange(of: model.meetingTitleFocusRequest) {
+            meetingTitleFocused = true
+        }
+        .onChange(of: meetingTitleFocused) {
+            if meetingTitleFocused {
+                model.boardFocus = .meetingTitle
             }
         }
     }
@@ -108,6 +118,8 @@ struct InboxPanelView: View {
                 : "↑↓で選ぶ　Enterで計測　Escで閉じる"
         case .nextStep:
             "Enterで次の1手を保存　Tabで移動　Escで閉じる"
+        case .meetingTitle:
+            "Enterで会議の名前を保存　Tabで移動　Escで閉じる"
         case .form:
             "Enterで保存　Tabで移動　⌘1〜4でモード　Escで閉じる"
         }

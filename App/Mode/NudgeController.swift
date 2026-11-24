@@ -9,11 +9,6 @@ final class NudgeController {
     static let chatApps: Set<String> = [
         "com.microsoft.teams2", "com.microsoft.teams", "com.tinyspeck.slackmacgap",
     ]
-    /// 会議モードで声をかけるアプリ（エディタ・ターミナル）。
-    static let workApps: Set<String> = [
-        "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92",
-        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.mitchellh.ghostty",
-    ]
     /// 同じアプリへの声かけは、この時間をあける。
     static let interval: TimeInterval = 5 * 60
     static let visibleDuration: TimeInterval = 12
@@ -56,8 +51,6 @@ final class NudgeController {
                     self?.openInbox()
                 },
             ])
-        case .meeting where Self.workApps.contains(bundleID):
-            nudge(bundleID, "会議中です", actions: [])
         default:
             break
         }

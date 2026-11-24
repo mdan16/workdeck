@@ -72,15 +72,6 @@ public enum DisplayRules {
         return tasks.filter { isOpen($0.task) && $0.task.scheduled == tomorrow }
     }
 
-    /// 会議の参加者に関係するタスク：参加者と同じ名前のタグが付いた未完了のタスク。大文字・小文字は区別しない。
-    public static func meeting(_ tasks: [LocatedTask], participants: [String]) -> [LocatedTask] {
-        let names = Set(participants.map { $0.lowercased() })
-        guard !names.isEmpty else { return [] }
-        return tasks.filter { located in
-            isOpen(located.task) && located.task.tags.contains { names.contains($0.lowercased()) }
-        }
-    }
-
     /// 「今日」の中で1件を動かした後の並び順。表示中の順番すべてを保存する（並べていなかったものも、これで並べたことになる）。
     public static func move(_ blockID: String, by offset: Int, in current: [String]) -> [String] {
         guard let index = current.firstIndex(of: blockID) else { return current }
@@ -97,18 +88,24 @@ extension TaskDate {
 }
 
 extension WorkLogEntry {
-    /// デイリーノートの「## 作業時間」に書いた時間の合計（`- 09:30 - 10:00 …` の行）。
-    public static func totalDuration(in document: MarkdownDocument) -> TimeInterval {
+    /// デイリーノートの「## 作業時間」に書いた時間の合計（`- 09:30 - 10:00 …` の行）。`#会議` の行は会議に数える。
+    public static func totals(in document: MarkdownDocument) -> WorkLogTotals {
         guard let heading = document.lines.firstIndex(where: { $0.content[...].trimmingWhitespaceSuffix == Self.heading[...] }) else {
-            return 0
+            return WorkLogTotals()
         }
-        var total = 0
+        var totals = WorkLogTotals()
         for line in document.lines[(heading + 1)...] {
             if line.content.isMarkdownHeading { break }
             guard let (start, end) = timeRange(line.content) else { continue }
-            total += end >= start ? end - start : end + 24 * 60 - start
+            let minutes = end >= start ? end - start : end + 24 * 60 - start
+            let isMeeting = line.content.split(whereSeparator: \.isWhitespace).contains { $0 == MeetingLogEntry.tag }
+            if isMeeting {
+                totals.meeting += TimeInterval(minutes * 60)
+            } else {
+                totals.work += TimeInterval(minutes * 60)
+            }
         }
-        return TimeInterval(total * 60)
+        return totals
     }
 
     /// `- HH:mm - HH:mm` を分にする。

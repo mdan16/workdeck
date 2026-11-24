@@ -38,6 +38,7 @@ struct BoardView: View {
     /// ↑↓で選んでいるときの見た目にするか。
     let focused: Bool
     let nextStepFocused: FocusState<Bool>.Binding
+    let meetingTitleFocused: FocusState<Bool>.Binding
     var pickTask: () -> Void
     var chooseMeetingNote: () -> Void
 
@@ -123,21 +124,27 @@ struct BoardView: View {
 
     @ViewBuilder
     private var meeting: some View {
+        section("会議") {
+            TextField("会議の名前（任意・Enterで保存）", text: $board.meetingTitleDraft)
+                .textFieldStyle(.roundedBorder)
+                .focused(meetingTitleFocused)
+            TimelineView(.periodic(from: board.mode.state.since, by: 1)) { context in
+                Text("\(board.mode.state.since.formatted(date: .omitted, time: .shortened))から　\(duration(max(0, context.date.timeIntervalSince(board.mode.state.since))))")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
         section("会議メモ") {
             if let note = board.mode.state.meetingNote {
                 Text(Pickers.noteName(note)).lineLimit(1)
-                Text("参加者：\(board.mode.participants.joined(separator: "、"))").foregroundStyle(.secondary).lineLimit(1)
             }
-            Button("会議メモを選び直す", action: chooseMeetingNote).focusable(false)
+            Button(board.mode.state.meetingNote == nil ? "会議メモを選ぶ" : "会議メモを選び直す", action: chooseMeetingNote)
+                .focusable(false)
         }
-        section("参加者に関係するタスク") {
-            let tasks = board.meetingTasks
-            if tasks.isEmpty {
-                Text("参加者の名前のタグ（#名前）が付いたタスクはありません").foregroundStyle(.secondary)
-            }
-            limitedRows(tasks)
-        }
+        Text("ほかのモードにすると、作業時間に #会議 を付けて記録します").font(.caption).foregroundStyle(.secondary)
     }
+
+
 
     // MARK: - 締め
 
@@ -150,8 +157,10 @@ struct BoardView: View {
             limitedRows(board.waiting)
         }
         section("今日の作業時間") {
-            let minutes = Int(board.workLogTotal / 60)
-            Text("\(minutes / 60)時間\(minutes % 60)分")
+            HStack(spacing: 16) {
+                Text("作業 \(duration(board.workLogTotals.work))")
+                Text("会議 \(duration(board.workLogTotals.meeting))")
+            }
         }
         section("明日の候補") {
             let tomorrow = board.tomorrow
@@ -163,6 +172,11 @@ struct BoardView: View {
     }
 
     // MARK: - 部品
+
+    private func duration(_ interval: TimeInterval) -> String {
+        let minutes = Int(interval / 60)
+        return "\(minutes / 60)時間\(minutes % 60)分"
+    }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 3) {

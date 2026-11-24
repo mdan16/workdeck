@@ -63,17 +63,6 @@ struct DisplayRulesTests {
         #expect(DisplayRules.tomorrow(tasks, today: today).map(\.task.title) == ["明日やる"])
     }
 
-    @Test func meetingMatchesParticipantTags() {
-        let tasks = [
-            located("- [ ] 資料を渡す #Aさん"),
-            located("- [ ] 確認する #bさん #待ち"),
-            located("- [ ] 関係ない #Cさん"),
-            located("- [x] 済み #Aさん"),
-        ]
-        #expect(DisplayRules.meeting(tasks, participants: ["Aさん", "Bさん"]).map(\.task.title) == ["資料を渡す", "確認する"])
-        #expect(DisplayRules.meeting(tasks, participants: []).isEmpty)
-    }
-
     @Test func move() {
         #expect(DisplayRules.move("c", by: -1, in: ["a", "b", "c"]) == ["a", "c", "b"])
         #expect(DisplayRules.move("a", by: -1, in: ["a", "b", "c"]) == ["a", "b", "c"])
@@ -97,35 +86,17 @@ struct DisplayRulesTests {
     }
 }
 
-struct FrontmatterTests {
-    func participants(_ text: String) -> [String] {
-        Frontmatter.list(Vault.participantKeys, in: MarkdownDocument(data: Data(text.utf8))!)
-    }
-
-    @Test func styles() {
-        #expect(participants("---\nparticipants: [Aさん, \"Bさん\"]\n---\n") == ["Aさん", "Bさん"])
-        #expect(participants("---\n参加者: Aさん, Bさん\n---\n") == ["Aさん", "Bさん"])
-        #expect(participants("---\ntitle: 定例\n参加者:\n  - \"[[Aさん]]\"\n  - '#Bさん'\ndate: 2026-11-23\n---\n本文") == ["Aさん", "Bさん"])
-        #expect(participants("---\r\nparticipants: Aさん\r\n---\r\n") == ["Aさん"])
-    }
-
-    @Test func ignoresBodyAndNested() {
-        #expect(participants("participants: Aさん\n") == [])
-        #expect(participants("---\nmeta:\n  participants: Aさん\n---\n") == [])
-        #expect(participants("---\nparticipants: Aさん\n") == [])  // 閉じていない
-    }
-}
-
 struct ModeStateStoreTests {
     @Test func storesModeOrderAndNextSteps() throws {
         let temp = try TempVault()
         let store = StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone)
         #expect(try store.mode() == nil)
-        let mode = ModeState(mode: .meeting, since: TempVault.fixedNow, meetingNote: "meetings/定例.md")
+        let mode = ModeState(mode: .meeting, since: TempVault.fixedNow, meetingNote: "meetings/定例.md", meetingTitle: "定例")
         try store.setMode(mode)
         #expect(try store.mode() == mode)
         try store.setMode(ModeState(mode: .normal, since: TempVault.fixedNow))
         #expect(try store.mode()?.meetingNote == nil)
+        #expect(try store.mode()?.meetingTitle == nil)
 
         try store.setTodayOrder(["b", "a"])
         #expect(try store.todayOrder() == ["b", "a"])
@@ -141,14 +112,24 @@ struct WorkLogTotalTests {
     @Test func sumsSection() throws {
         let text = "## 予定\n- 09:00 - 12:00 予定は数えない\n## 作業時間\n- 09:30 - 10:00 a\n- 23:50 - 00:10 b\n- メモ\n## メモ\n- 13:00 - 14:00 c\n"
         let document = try #require(MarkdownDocument(data: Data(text.utf8)))
-        #expect(WorkLogEntry.totalDuration(in: document) == 50 * 60)
+        #expect(WorkLogEntry.totals(in: document) == WorkLogTotals(work: 50 * 60))
     }
 
-    @Test func meetingNotesInVault() throws {
+    @Test func separatesMeetings() throws {
+        let text = "## 作業時間\n- 09:30 - 10:00 a\n- 10:00 - 10:45 [[定例|定例]] #会議\n- 11:00 - 11:15 会議 #会議\n- 13:00 - 13:20 #会議の準備\n"
+        let document = try #require(MarkdownDocument(data: Data(text.utf8)))
+        #expect(WorkLogEntry.totals(in: document) == WorkLogTotals(work: 50 * 60, meeting: 60 * 60))
+    }
+
+    @Test func notesNewestFirst() throws {
         let temp = try TempVault()
-        try temp.writeExternally("定例.md", "---\nparticipants: [Aさん]\n---\n")
-        let notes = try temp.vault().meetingNotes()
-        #expect(notes.map(\.path) == ["定例.md"])
-        #expect(notes.first?.participants == ["Aさん"])
+        try temp.writeExternally("定例.md", "")
+        for path in TempVault.fixturePaths {
+            let modified = Date(timeIntervalSinceNow: path == "Inbox.md" ? -3600 : -7200)
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: temp.root.appending(path: path).path)
+        }
+        let notes = try temp.vault().notesByModified()
+        #expect(Set(notes) == Set(TempVault.fixturePaths + ["定例.md"]))
+        #expect(notes.prefix(2) == ["定例.md", "Inbox.md"])
     }
 }

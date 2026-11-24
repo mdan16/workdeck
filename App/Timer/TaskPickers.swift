@@ -27,27 +27,26 @@ enum Pickers {
         ))
     }
 
-    /// 参加者を書いた会議メモを選び、会議モードにする。
-    static func meetingNote(settings: AppSettings, mode: ModeController) -> ListPickerController<MeetingNote> {
+    /// 会議モードの間に、会議メモを Vault のすべてのノートから選ぶ。
+    static func meetingNote(settings: AppSettings, mode: ModeController) -> ListPickerController<String> {
         ListPickerController(.init(
             placeholder: "会議メモを探す",
-            hint: "frontmatter に participants か 参加者 を書いたノート　Enterで会議モードにする",
-            emptyText: "参加者を書いた会議メモがありません",
+            hint: "新しく更新したノートから　Enterで選んでObsidianで開く　Escで閉じる",
+            emptyText: "ノートが見つかりません",
             load: {
                 let root = try vaultRoot(settings)
-                return try await load {
-                    try Vault(root: root).meetingNotes().map { MeetingNote(path: $0.path, participants: $0.participants) }
-                }
+                return try await load { try Vault(root: root).notesByModified() }
             },
-            row: { note in
-                PickerRow(title: noteName(note.path), detail: note.participants.joined(separator: "、"))
+            row: { path in
+                let folder = path.split(separator: "/").dropLast().joined(separator: "/")
+                return PickerRow(title: noteName(path), detail: folder)
             },
-            filter: { notes, query in
+            filter: { paths, query in
                 let words = query.lowercased().split(whereSeparator: \.isWhitespace)
-                return notes.filter { note in words.allSatisfy { note.path.lowercased().contains($0) } }
+                return paths.filter { path in words.allSatisfy { path.lowercased().contains($0) } }
             },
-            choose: { note in
-                await mode.startMeeting(note)
+            choose: { path in
+                await mode.chooseMeetingNote(path)
             }
         ))
     }
@@ -70,9 +69,4 @@ enum Pickers {
             throw PickerMessage("読み込めませんでした（\(error)）")
         }
     }
-}
-
-struct MeetingNote: Sendable, Equatable {
-    var path: String
-    var participants: [String]
 }

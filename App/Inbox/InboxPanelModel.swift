@@ -19,14 +19,17 @@ final class InboxPanelModel {
         case board
         /// 集中モードの「次の1手」
         case nextStep
+        /// 会議モードの会議の名前
+        case meetingTitle
     }
 
     var form = InboxForm()
-    /// 一覧か「次の1手」にいるとき。nil なら受け箱の入力欄。
+    /// 一覧か「次の1手」か会議の名前にいるとき。nil なら受け箱の入力欄。
     var boardFocus: Field? {
         didSet { board.showsAllToday = boardFocus == .board }
     }
     var nextStepFocusRequest = 0
+    var meetingTitleFocusRequest = 0
     var status: Status = .none
     var needsVault = false
     /// 増えるたびにタイトル欄へフォーカスを移す。
@@ -44,7 +47,7 @@ final class InboxPanelModel {
         boardFocus ?? .form(form.focus)
     }
 
-    /// Tab で巡る順番。一覧は選べるタスクがあるとき、「次の1手」は集中モードで計測中のときだけ入る。
+    /// Tab で巡る順番。一覧は選べるタスクがあるとき、「次の1手」は集中モードで計測中のとき、会議の名前は会議モードのときだけ入る。
     var focusOrder: [Field] {
         var order = form.focusOrder.map(Field.form)
         if !needsVault, !board.selectable.isEmpty {
@@ -52,6 +55,9 @@ final class InboxPanelModel {
         }
         if !needsVault, board.mode.mode == .focus, board.timer.session != nil {
             order.append(.nextStep)
+        }
+        if !needsVault, board.mode.mode == .meeting {
+            order.append(.meetingTitle)
         }
         return order
     }
