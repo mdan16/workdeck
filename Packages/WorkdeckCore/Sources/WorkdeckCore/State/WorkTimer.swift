@@ -88,8 +88,3 @@ public struct TimerStart: Equatable, Sendable {
     /// 切り替える前に計測していたタスクの記録。切り替えでなければ nil。
     public var previous: RecordOutcome?
 }
-
-/// 対応待ちの件数。時刻が来た返信確認のうち、タスクがまだ未完了のもの。
-public func dueCheckCount(checks: [String: Date], openIDs: Set<String>, now: Date) -> Int {
-    checks.filter { $0.value <= now && openIDs.contains($0.key) }.count
-}

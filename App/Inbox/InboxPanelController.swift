@@ -17,6 +17,8 @@ final class InboxPanelController {
     private var panel: InputPanel?
     private var keyMonitor: Any?
     private var closeTask: Task<Void, Never>?
+    /// 「返信あり・作業が発生」で作っている新しいタスクの元の返信確認。保存したら完了にする。
+    private var followUpOf: LocatedTask?
 
     init(
         settings: AppSettings, clipboard: ClipboardWatcher, clock: any WorkdeckClock, board: BoardModel,
@@ -29,6 +31,17 @@ final class InboxPanelController {
         self.pickTask = pickTask
         self.chooseMeetingNote = chooseMeetingNote
         model = InboxPanelModel(clock: clock, board: board)
+        board.onFollowUp = { [weak self] check in
+            self?.startFollowUp(check)
+        }
+    }
+
+    /// 返信確認のタイトルとリンクを入れた入力欄にして、新しいタスクを書いてもらう。
+    private func startFollowUp(_ check: DueCheck) {
+        model.reset(form: ReplyChecks.followUpForm(for: check.task), needsVault: false)
+        model.status = .note("新しいタスクを書いて Enter で受け箱に入れます。元の返信確認は完了にします")
+        followUpOf = check.task
+        applyFocus()
     }
 
     var isVisible: Bool {
@@ -45,6 +58,7 @@ final class InboxPanelController {
             ClipboardSuggestion.make(text: $0.text, copiedAt: $0.copiedAt, now: clock.now())
         }
         model.reset(form: InboxForm(suggestion: suggestion), needsVault: settings.vaultURL == nil)
+        followUpOf = nil
         model.board.clearDone()
         model.board.reload()
 
@@ -66,7 +80,7 @@ final class InboxPanelController {
     private func save() {
         guard let vaultURL = settings.vaultURL, model.status != .saving else { return }
         let form = model.form
-        let saver = InboxSaver(vaultRoot: vaultURL, clock: clock)
+        let saver = InboxSaver(vaultRoot: vaultURL, schedule: settings.checkSlots, clock: clock)
         model.status = .saving
 
         Task {
@@ -75,6 +89,10 @@ final class InboxPanelController {
             switch result {
             case .success:
                 model.status = .saved
+                if let original = followUpOf {
+                    model.board.finishFollowUp(original)
+                    followUpOf = nil
+                }
                 closeTask = Task {
                     try? await Task.sleep(for: .milliseconds(700))
                     if !Task.isCancelled { close() }
@@ -168,6 +186,18 @@ final class InboxPanelController {
     /// 一覧で ↑↓（⌃P・⌃N）を選び、⌥↑↓ で「今日」の順番を変え、Enter で計測を始める。
     private func handleBoard(_ event: NSEvent) -> Bool {
         let board = model.board
+        // 返信確認を選んでいるときは、1〜4 でボタンを押す
+        if let check = board.selectedCheck, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+           let key = event.charactersIgnoringModifiers.flatMap(Int.init) {
+            switch key {
+            case 1: board.completeCheck(check)
+            case 2: board.followUpCheck(check)
+            case 3: board.postponeCheck(check)
+            case 4: board.remindCheck(check)
+            default: return false
+            }
+            return true
+        }
         if let offset = event.listMove {
             event.modifierFlags.contains(.option) ? board.moveSelectedToday(by: offset) : board.moveSelection(by: offset)
             return true

@@ -20,9 +20,11 @@ final class AppController {
     )
     @ObservationIgnored private(set) lazy var taskPicker = Pickers.task(settings: settings, timer: timer, clock: clock)
     @ObservationIgnored private(set) lazy var meetingNotePicker = Pickers.meetingNote(settings: settings, mode: mode)
+    @ObservationIgnored private(set) lazy var replyChecks = ReplyCheckWatcher(settings: settings, mode: mode, clock: clock)
     @ObservationIgnored private(set) lazy var miniWindow = MiniWindowController(
         settings: settings,
         timer: timer,
+        checks: replyChecks,
         mode: mode,
         openInbox: { [weak self] in self?.inboxPanel.show() },
         pickTask: { [weak self] in self?.taskPicker.show() }
@@ -61,6 +63,20 @@ final class AppController {
         mode.load()
         miniWindow.start()
         nudge.start()
+        replyChecks.onSurfaced = { [weak self] count in
+            guard let self else { return }
+            nudge.show("返信確認の時刻です（\(count)件）", actions: [
+                NudgeController.Action(title: "確認する") { [weak self] in
+                    self?.nudge.hide()
+                    self?.inboxPanel.show()
+                },
+            ])
+        }
+        // 集中・会議モードが終わったら、待たせていた返信確認をすぐに出す
+        mode.onModeChanged = { [weak self] _ in
+            self?.replyChecks.refresh()
+        }
+        replyChecks.start()
     }
 
     func setMiniWindowVisible(_ visible: Bool) {
@@ -106,6 +122,7 @@ final class AppController {
             settings.vaultURL = url
             timer.reload()
             mode.load()
+            replyChecks.refresh()
         }
     }
 }

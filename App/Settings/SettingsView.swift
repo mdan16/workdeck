@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI
+import WorkdeckCore
 
 struct SettingsView: View {
     let controller: AppController
@@ -38,6 +39,20 @@ struct SettingsView: View {
                 Text("ショートカットアプリで作ったショートカットの名前。macOS の集中モードの切り替えに使います。空なら何もしません。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            LabeledContent("確認枠の時刻") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    TextField("", text: Binding(
+                        get: { controller.settings.checkSlotsText },
+                        set: { controller.settings.checkSlotsText = $0 }
+                    ), prompt: Text(CheckSlotSchedule.standard.text))
+                    .frame(width: 220)
+                    if CheckSlotSchedule(text: controller.settings.checkSlotsText) == nil {
+                        Text("「10:00, 13:00」の形で入れてください（読めない間は初期値を使います）")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
             }
             Picker("小窓の位置", selection: Binding(
                 get: { controller.settings.miniWindowCorner },

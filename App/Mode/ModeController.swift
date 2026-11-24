@@ -19,6 +19,8 @@ final class ModeController {
     private let clock: any WorkdeckClock
     /// 集中の50分が終わったとき。
     @ObservationIgnored var onFocusEnded: (() -> Void)?
+    /// モードが変わったとき（集中・会議が終わったら、待たせていた返信確認を出すため）。
+    @ObservationIgnored var onModeChanged: ((WorkMode) -> Void)?
     /// 集中モードにしたが計測中のタスクがないとき。
     @ObservationIgnored var onNeedsTask: (() -> Void)?
     @ObservationIgnored private var focusEndTimer: Timer?
@@ -106,6 +108,9 @@ final class ModeController {
     private func apply(_ next: ModeState) {
         let previous = state
         state = next
+        if previous.mode != next.mode {
+            onModeChanged?(next.mode)
+        }
         if previous.mode == .focus, next.mode != .focus {
             runShortcut(settings.focusOffShortcut)
         }

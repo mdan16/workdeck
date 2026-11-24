@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import WorkdeckCore
 
@@ -7,7 +7,7 @@ import WorkdeckCore
 @Observable
 final class BoardModel {
     private(set) var tasks: [LocatedTask] = []
-    private(set) var checks: [String: Date] = [:]
+    private(set) var checks: [String: ReplyCheck] = [:]
     private(set) var order: [String] = []
     private(set) var nextSteps: [String: String] = [:]
     private(set) var workLogTotals = WorkLogTotals()
@@ -24,6 +24,8 @@ final class BoardModel {
     let timer: TimerController
     let clock: any WorkdeckClock
     private let settings: AppSettings
+    /// 「返信あり・作業が発生」：受け箱パネルにタイトルとリンクを入れる。
+    @ObservationIgnored var onFollowUp: ((DueCheck) -> Void)?
 
     init(settings: AppSettings, mode: ModeController, timer: TimerController, clock: any WorkdeckClock) {
         self.settings = settings
@@ -53,7 +55,18 @@ final class BoardModel {
     }
 
     var dueChecks: [DueCheck] {
-        DisplayRules.dueChecks(shownTasks, checks: checks, now: clock.now())
+        DisplayRules.surfacedChecks(shownTasks, checks: checks, now: clock.now(), mode: mode.mode)
+    }
+
+    /// 時刻は来たが、集中・会議モードなので待たせている返信確認の数。
+    var heldCheckCount: Int {
+        mode.mode.holdsReplyChecks ? DisplayRules.dueChecks(shownTasks, checks: checks, now: clock.now()).count : 0
+    }
+
+    /// 選んでいるのが浮上した返信確認なら、その確認。
+    var selectedCheck: DueCheck? {
+        guard let selected else { return nil }
+        return dueChecks.first { $0.task.path == selected.path && $0.task.line == selected.line }
     }
 
     var todayAll: [LocatedTask] {
@@ -126,7 +139,7 @@ final class BoardModel {
                     let vault = Vault(root: root, clock: clock)
                     let state = StateStore(vaultRoot: root)
                     return (
-                        try vault.allTasks(), try state.checks(), try state.todayOrder(), try state.nextSteps(),
+                        try vault.allTasks(), try state.replyChecks(), try state.todayOrder(), try state.nextSteps(),
                         try vault.workLogTotals(on: today, location: location)
                     )
                 }
@@ -177,6 +190,54 @@ final class BoardModel {
                 reload()
             case .failure(let error):
                 message = wasDone ? "未完了に戻せませんでした（\(error)）" : "完了にできませんでした（\(error)）"
+            }
+        }
+    }
+
+    // MARK: - 返信確認
+
+    /// 返信あり・完了。
+    func completeCheck(_ check: DueCheck) {
+        runCheckAction("完了にできませんでした") { try $0.complete(check.task) }
+    }
+
+    /// まだ：次の枠へ送る。
+    func postponeCheck(_ check: DueCheck) {
+        runCheckAction("次の枠へ送れませんでした") { try $0.postpone(check.task) }
+    }
+
+    /// 返信あり・作業が発生：受け箱パネルで新しいタスクを書いてもらい、保存したら元の確認を終える。
+    func followUpCheck(_ check: DueCheck) {
+        onFollowUp?(check)
+    }
+
+    /// 催促する：チャットのリンクを開く。
+    func remindCheck(_ check: DueCheck) {
+        guard let url = check.chatLink.flatMap({ URL(string: $0.url) }) else {
+            message = "催促に使うリンクがありません"
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    /// 返信あり・作業が発生で保存したあと、元の確認を終える。
+    func finishFollowUp(_ task: LocatedTask) {
+        runCheckAction("元の返信確認を終えられませんでした") { try $0.complete(task) }
+    }
+
+    private func runCheckAction(_ failure: String, _ action: @escaping @Sendable (ReplyChecks) throws -> Void) {
+        guard let root = settings.vaultURL else { return }
+        let service = ReplyChecks(vaultRoot: root, schedule: settings.checkSlots, clock: clock)
+        Task {
+            let result = await Task.detached { Result { try action(service) } }.value
+            switch result {
+            case .success:
+                reload()
+            case .failure(VaultError.lineChanged):
+                message = "ファイルが変わっていたので読み直しました。もう一度押してください"
+                reload()
+            case .failure(let error):
+                message = "\(failure)（\(error)）"
             }
         }
     }

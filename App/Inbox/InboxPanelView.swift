@@ -162,6 +162,9 @@ struct InboxPanelView: View {
             case .error(let message):
                 Text(message)
                     .foregroundStyle(.red)
+            case .note(let message):
+                Text(message)
+                    .foregroundStyle(.secondary)
             case .saved:
                 Label("受け箱に追加しました", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)

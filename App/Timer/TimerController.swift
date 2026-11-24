@@ -2,12 +2,11 @@ import Foundation
 import Observation
 import WorkdeckCore
 
-/// タイマーの状態と、小窓に出す対応待ちの件数。ファイルの読み書きはメインスレッドの外で行う。
+/// タイマーの状態。ファイルの読み書きはメインスレッドの外で行う。
 @MainActor
 @Observable
 final class TimerController {
     private(set) var session: TimerSession?
-    private(set) var waitingCount = 0
     /// 小窓に数秒だけ出す文言。
     private(set) var message: Message?
 
@@ -40,26 +39,14 @@ final class TimerController {
     func reload() {
         guard let root = settings.vaultURL else {
             session = nil
-            waitingCount = 0
             return
         }
         let workTimer = makeWorkTimer(root)
-        let clock = clock
         Task {
-            let result = await Task.detached {
-                Result {
-                    let session = try workTimer.current()
-                    let open = try Vault(root: root, clock: clock).allTasks()
-                        .filter { $0.task.status == .open }
-                        .compactMap(\.task.taskID)
-                    let checks = try StateStore(vaultRoot: root).checks()
-                    return (session, dueCheckCount(checks: checks, openIDs: Set(open), now: clock.now()))
-                }
-            }.value
+            let result = await Task.detached { Result { try workTimer.current() } }.value
             switch result {
-            case .success(let (session, count)):
+            case .success(let session):
                 self.session = session
-                waitingCount = count
             case .failure(let error):
                 show("読み込めませんでした（\(error)）", isError: true)
             }

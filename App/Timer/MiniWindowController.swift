@@ -43,6 +43,7 @@ private final class MiniPanel: NSPanel {
 final class MiniWindowController {
     private let settings: AppSettings
     private let timer: TimerController
+    private let checks: ReplyCheckWatcher
     private let mode: ModeController
     private let openInbox: () -> Void
     private let pickTask: () -> Void
@@ -50,11 +51,12 @@ final class MiniWindowController {
     private var screenObserver: NSObjectProtocol?
 
     init(
-        settings: AppSettings, timer: TimerController, mode: ModeController,
+        settings: AppSettings, timer: TimerController, checks: ReplyCheckWatcher, mode: ModeController,
         openInbox: @escaping () -> Void, pickTask: @escaping () -> Void
     ) {
         self.settings = settings
         self.timer = timer
+        self.checks = checks
         self.mode = mode
         self.openInbox = openInbox
         self.pickTask = pickTask
@@ -82,7 +84,7 @@ final class MiniWindowController {
 
     private func makePanel() -> MiniPanel {
         let panel = MiniPanel()
-        let view = MiniWindowView(timer: timer, mode: mode, openInbox: openInbox, pickTask: pickTask)
+        let view = MiniWindowView(timer: timer, checks: checks, mode: mode, openInbox: openInbox, pickTask: pickTask)
         let hosting = FirstMouseHostingView(rootView: view)
         hosting.sizingOptions = []
         hosting.frame = NSRect(origin: .zero, size: MiniWindowView.size)
@@ -113,6 +115,7 @@ struct MiniWindowView: View {
     static let size = NSSize(width: 300, height: 58)
 
     let timer: TimerController
+    let checks: ReplyCheckWatcher
     let mode: ModeController
     var openInbox: () -> Void
     var pickTask: () -> Void
@@ -139,8 +142,8 @@ struct MiniWindowView: View {
                             elapsed(since: mode.state.since)
                         }
                         modeLabel
-                        Text("待ち \(timer.waitingCount)")
-                            .foregroundStyle(timer.waitingCount > 0 ? Color.orange : .secondary)
+                        Text("待ち \(checks.surfacedCount)")
+                            .foregroundStyle(checks.surfacedCount > 0 ? Color.orange : .secondary)
                     }
                 }
                 .font(.caption)

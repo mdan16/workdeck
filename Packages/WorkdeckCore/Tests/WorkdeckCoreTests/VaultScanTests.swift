@@ -36,12 +36,6 @@ struct VaultScanTests {
         let found = TaskPicker.candidates(from: tasks, today: date("2026-11-23"), query: "proj ログイン")
         #expect(found.map(\.task.title) == ["10:00 - 11:30 集中 PROJ-123 ログイン修正", "PROJ-123 ログイン修正"])
     }
-
-    @Test func dueChecks() {
-        let now = TempVault.fixedNow
-        let checks = ["t1": now - 60, "t2": now + 60, "t3": now - 1, "gone": now - 60]
-        #expect(dueCheckCount(checks: checks, openIDs: ["t1", "t2", "t3"], now: now) == 2)
-    }
 }
 
 struct StateStoreTimerTests {

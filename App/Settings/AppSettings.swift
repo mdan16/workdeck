@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WorkdeckCore
 
 /// アプリの設定。Vault の場所やショートカットは UserDefaults に保存し、リポジトリには置かない。
 @MainActor
@@ -12,6 +13,7 @@ final class AppSettings {
         static let miniWindowCorner = "miniWindowCorner"
         static let focusOnShortcut = "focusOnShortcut"
         static let focusOffShortcut = "focusOffShortcut"
+        static let checkSlots = "checkSlots"
     }
 
     private let defaults: UserDefaults
@@ -42,6 +44,15 @@ final class AppSettings {
         didSet { defaults.set(focusOffShortcut, forKey: Key.focusOffShortcut) }
     }
 
+    /// 確認枠の時刻（`10:00, 13:00` の形）。読めなければ初期値を使う。
+    var checkSlotsText: String {
+        didSet { defaults.set(checkSlotsText, forKey: Key.checkSlots) }
+    }
+
+    var checkSlots: CheckSlotSchedule {
+        CheckSlotSchedule(text: checkSlotsText) ?? .standard
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         vaultURL = defaults.string(forKey: Key.vaultPath).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -51,5 +62,6 @@ final class AppSettings {
         miniWindowCorner = defaults.string(forKey: Key.miniWindowCorner).flatMap(MiniWindowCorner.init) ?? .bottomRight
         focusOnShortcut = defaults.string(forKey: Key.focusOnShortcut) ?? ""
         focusOffShortcut = defaults.string(forKey: Key.focusOffShortcut) ?? ""
+        checkSlotsText = defaults.string(forKey: Key.checkSlots) ?? CheckSlotSchedule.standard.text
     }
 }

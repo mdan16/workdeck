@@ -47,6 +47,11 @@ struct BoardView: View {
             if let message = board.message ?? board.mode.message {
                 Text(message).font(.caption).foregroundStyle(.red)
             }
+            if board.heldCheckCount > 0 {
+                Text("返信確認 \(board.heldCheckCount)件（\(board.mode.mode.label)モードが終わったら出します）")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             switch board.mode.mode {
             case .normal: normal
             case .focus: focus
@@ -66,6 +71,7 @@ struct BoardView: View {
             section("対応待ち") {
                 ForEach(due, id: \.task.rawLine) { check in
                     taskRow(check.task, badge: "返信確認")
+                    checkActions(check)
                 }
             }
         }
@@ -191,6 +197,44 @@ struct BoardView: View {
         if tasks.count > BoardModel.listLimit {
             Text("ほか\(tasks.count - BoardModel.listLimit)件").foregroundStyle(.secondary)
         }
+    }
+
+    /// 返信確認を1件ずつ処理するボタン（一覧で選んでいるときは 1〜4 のキーでも押せる）。
+    private func checkActions(_ check: DueCheck) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if check.suggestsReminder {
+                Text("\(check.postponed)回続けて「まだ」です。催促しますか？")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+            HStack(spacing: 6) {
+                actionButton("返信あり・完了", key: 1) { board.completeCheck(check) }
+                actionButton("返信あり・作業が発生", key: 2) { board.followUpCheck(check) }
+                actionButton("まだ", key: 3) { board.postponeCheck(check) }
+                actionButton("催促する", key: 4, prominent: check.suggestsReminder) { board.remindCheck(check) }
+                    .disabled(check.chatLink == nil)
+            }
+        }
+        .padding(.leading, 12)
+    }
+
+    private func actionButton(_ title: String, key: Int, prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Text(title)
+                Text("\(key)").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(prominent ? Color.orange.opacity(0.3) : Color.secondary.opacity(0.12))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .font(.caption)
     }
 
     private func taskRow(_ task: LocatedTask, badge: String? = nil) -> some View {

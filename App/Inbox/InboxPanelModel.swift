@@ -8,6 +8,8 @@ final class InboxPanelModel {
     enum Status: Equatable {
         case none
         case error(String)
+        /// 入力欄の下に出す案内。
+        case note(String)
         case saving
         case saved
     }
