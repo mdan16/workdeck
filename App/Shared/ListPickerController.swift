@@ -121,15 +121,15 @@ final class ListPickerController<Item: Sendable> {
             return panel.performEditCommand(event)
         }
         let count = model.candidates.count
+        if let offset = event.listMove {
+            model.selection = min(max(model.selection + offset, 0), max(count - 1, 0))
+            return true
+        }
         switch Int(event.keyCode) {
         case kVK_Escape:
             close()
         case kVK_Return, kVK_ANSI_KeypadEnter:
             choose(model.selection)
-        case kVK_DownArrow:
-            model.selection = min(model.selection + 1, max(count - 1, 0))
-        case kVK_UpArrow:
-            model.selection = max(model.selection - 1, 0)
         default:
             return false
         }

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 /// 前面のアプリをアクティブにしないまま、キー入力を受けられるパネル。
 ///
@@ -52,5 +53,23 @@ final class InputPanel: NSPanel {
         }
         guard let action else { return false }
         return NSApp.sendAction(action, to: nil, from: nil)
+    }
+}
+
+extension NSEvent {
+    /// 一覧の上下の移動：↑ と ⌃P は -1、↓ と ⌃N は 1。それ以外は nil。
+    /// ⌃P・⌃N はキーの位置ではなく文字で判定する（キーボードの配列によらず効くように）。
+    var listMove: Int? {
+        switch Int(keyCode) {
+        case kVK_UpArrow: return -1
+        case kVK_DownArrow: return 1
+        default: break
+        }
+        guard modifierFlags.contains(.control) else { return nil }
+        switch charactersIgnoringModifiers?.lowercased() {
+        case "p": return -1
+        case "n": return 1
+        default: return nil
+        }
     }
 }

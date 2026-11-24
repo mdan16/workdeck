@@ -125,7 +125,7 @@ final class InboxPanelController {
         }
         switch model.focus {
         case .board:
-            return handleBoard(keyCode, option: flags.contains(.option))
+            return handleBoard(event)
         case .nextStep:
             guard keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter else { return false }
             model.board.saveNextStep()
@@ -152,13 +152,14 @@ final class InboxPanelController {
         }
     }
 
-    /// 一覧で ↑↓ を選び、⌥↑↓ で「今日」の順番を変え、Enter で計測を始める。
-    private func handleBoard(_ keyCode: Int, option: Bool) -> Bool {
+    /// 一覧で ↑↓（⌃P・⌃N）を選び、⌥↑↓ で「今日」の順番を変え、Enter で計測を始める。
+    private func handleBoard(_ event: NSEvent) -> Bool {
         let board = model.board
-        switch keyCode {
-        case kVK_UpArrow, kVK_DownArrow:
-            let offset = keyCode == kVK_UpArrow ? -1 : 1
-            option ? board.moveSelectedToday(by: offset) : board.moveSelection(by: offset)
+        if let offset = event.listMove {
+            event.modifierFlags.contains(.option) ? board.moveSelectedToday(by: offset) : board.moveSelection(by: offset)
+            return true
+        }
+        switch Int(event.keyCode) {
         case kVK_Return, kVK_ANSI_KeypadEnter:
             guard let task = board.selected else { return true }
             Task {
