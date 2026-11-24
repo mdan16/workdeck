@@ -71,6 +71,41 @@ public struct MarkdownDocument: Equatable, Sendable {
         lines.append(Line(content: content, terminator: terminator))
     }
 
+    /// タスクの行（行番号と解析したタスク）。コードブロックの中の行は、タスクの形でも含めない（Obsidian Tasks と同じ）。
+    public var tasks: [(line: Int, task: TaskItem)] {
+        var result: [(line: Int, task: TaskItem)] = []
+        var fence: (marker: Character, count: Int)?
+        for (index, line) in lines.enumerated() {
+            if let open = fence {
+                if let close = Self.fence(line.content), close.marker == open.marker, close.count >= open.count, close.isBare {
+                    fence = nil
+                }
+                continue
+            }
+            if let start = Self.fence(line.content) {
+                fence = (start.marker, start.count)
+                continue
+            }
+            if let task = TaskItem(line: line.content) {
+                result.append((index, task))
+            }
+        }
+        return result
+    }
+
+    /// ``` か ~~~ の囲み（3文字以上）。リストや引用の中でも使えるよう、先頭の空白と `>` は飛ばす。
+    /// `isBare` は後ろに何もない（閉じる囲みになれる）とき。
+    static func fence(_ content: String) -> (marker: Character, count: Int, isBare: Bool)? {
+        let rest = content.drop { $0.isWhitespace || $0 == ">" }
+        guard let marker = rest.first, marker == "`" || marker == "~" else { return nil }
+        let count = rest.prefix { $0 == marker }.count
+        guard count >= 3 else { return nil }
+        let info = rest.dropFirst(count)
+        // ``` の後ろの情報文字列に ` は書けない（CommonMark）
+        if marker == "`", info.contains("`") { return nil }
+        return (marker, count, info.allSatisfy(\.isWhitespace))
+    }
+
     /// ファイル内の ID：タスクの 🆔 と、ブロックID（タスク以外の行も含む）。新しい ID はこれと重ならないようにする。
     public var taskIDs: Set<String> {
         var ids = Set<String>()

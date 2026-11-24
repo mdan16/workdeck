@@ -45,10 +45,8 @@ public struct Vault: Sendable {
         let url = try fileURL(path)
         guard let data = try access.read(url) else { throw VaultError.fileNotFound(path) }
         let document = try Self.document(data, path: path)
-        return document.lines.enumerated().compactMap { index, line in
-            TaskItem(line: line.content).map {
-                LocatedTask(path: path, line: index, task: $0, rawLine: line.content)
-            }
+        return document.tasks.map { index, task in
+            LocatedTask(path: path, line: index, task: task, rawLine: document.lines[index].content)
         }
     }
 
@@ -62,11 +60,12 @@ public struct Vault: Sendable {
             guard let data else { throw VaultError.fileNotFound(path) }
             var document = try Self.document(data, path: path)
 
-            let matches = document.lines.indices.filter { TaskItem(line: document.lines[$0].content)?.taskID == taskID }
-            guard let index = matches.first else { throw VaultError.taskNotFound(taskID: taskID, path: path) }
+            let matches = document.tasks.filter { $0.task.taskID == taskID }
+            guard let match = matches.first else { throw VaultError.taskNotFound(taskID: taskID, path: path) }
             guard matches.count == 1 else { throw VaultError.duplicateID(taskID, path: path) }
 
-            var task = TaskItem(line: document.lines[index].content)!
+            let index = match.line
+            var task = match.task
             try change(&task)
             updated = task
             guard task.line != document.lines[index].content else { return nil }

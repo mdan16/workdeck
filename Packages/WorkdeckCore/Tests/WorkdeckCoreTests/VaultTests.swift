@@ -78,6 +78,16 @@ struct VaultTests {
         }
     }
 
+    @Test func taskInCodeBlockIsNotUpdated() throws {
+        let temp = try TempVault()
+        try temp.writeExternally("code.md", "```\n- [ ] 例 🆔 abc123\n```\n- [ ] 本物 🆔 abc123\n")
+        let vault = temp.vault()
+        #expect(try vault.tasks(in: "code.md").map(\.task.title) == ["本物"])
+        // コードブロックの中は数えないので、ID の重複にもならない
+        try vault.completeTask(taskID: "abc123", in: "code.md")
+        #expect(try temp.text("code.md") == "```\n- [ ] 例 🆔 abc123\n```\n- [x] 本物 ✅ 2026-11-23 🆔 abc123\n")
+    }
+
     @Test func duplicateID() throws {
         let temp = try TempVault()
         try temp.writeExternally("dup.md", "- [ ] a ^t1111\n- [ ] b ^t1111\n")
