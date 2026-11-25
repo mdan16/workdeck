@@ -193,15 +193,13 @@ final class InboxPanelController {
     /// 一覧で ↑↓（⌃P・⌃N）を選び、⌥↑↓ で「今日」の順番を変え、Enter で計測を始める。
     private func handleBoard(_ event: NSEvent) -> Bool {
         let board = model.board
-        // 返信確認を選んでいるときは、1〜4 でボタンを押す
+        // 返信確認を選んでいるときは、数字キーでボタンを押す
         if let check = board.selectedCheck, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
            let key = event.charactersIgnoringModifiers.flatMap(Int.init) {
-            switch key {
-            case 1: board.completeCheck(check)
-            case 2: board.followUpCheck(check)
-            case 3: board.postponeCheck(check)
-            case 4: board.remindCheck(check)
-            default: return false
+            let actions = board.actions(for: check)
+            guard actions.indices.contains(key - 1) else { return false }
+            if actions[key - 1].enabled {
+                actions[key - 1].perform()
             }
             return true
         }

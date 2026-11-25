@@ -70,7 +70,7 @@ struct BoardView: View {
         if !due.isEmpty {
             section("対応待ち") {
                 ForEach(due, id: \.task.rawLine) { check in
-                    taskRow(check.task, badge: "返信確認")
+                    taskRow(check.task, badge: check.isMyTurn ? "あとで返信" : "返信待ち")
                     checkActions(check)
                 }
             }
@@ -96,6 +96,7 @@ struct BoardView: View {
             }
         }
         HStack(spacing: 16) {
+            Text("返信 \(board.replying.count)件")
             Text("待ち \(board.waiting.count)件")
             Text("受け箱 \(board.inbox.count)件")
         }
@@ -159,7 +160,10 @@ struct BoardView: View {
         section("受け箱 \(board.inbox.count)件") {
             limitedRows(board.inbox)
         }
-        section("待ち \(board.waiting.count)件") {
+        section("自分が返信 \(board.replying.count)件") {
+            limitedRows(board.replying)
+        }
+        section("相手待ち \(board.waiting.count)件") {
             limitedRows(board.waiting)
         }
         section("今日の作業時間") {
@@ -199,20 +203,19 @@ struct BoardView: View {
         }
     }
 
-    /// 返信確認を1件ずつ処理するボタン（一覧で選んでいるときは 1〜4 のキーでも押せる）。
+    /// 返信確認を1件ずつ処理するボタン（一覧で選んでいるときは数字キーでも押せる）。
     private func checkActions(_ check: DueCheck) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if check.suggestsReminder {
-                Text("\(check.postponed)回続けて「まだ」です。催促しますか？")
+                Text("\(check.postponed)回続けて「\(check.isMyTurn ? "あとで" : "まだ")」です。開いて\(check.isMyTurn ? "返信" : "催促")しますか？")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
             HStack(spacing: 6) {
-                actionButton("返信あり・完了", key: 1) { board.completeCheck(check) }
-                actionButton("返信あり・作業が発生", key: 2) { board.followUpCheck(check) }
-                actionButton("まだ", key: 3) { board.postponeCheck(check) }
-                actionButton("催促する", key: 4, prominent: check.suggestsReminder) { board.remindCheck(check) }
-                    .disabled(check.chatLink == nil)
+                ForEach(Array(board.actions(for: check).enumerated()), id: \.offset) { index, action in
+                    actionButton(action.title, key: index + 1, prominent: action.prominent, action: action.perform)
+                        .disabled(!action.enabled)
+                }
             }
         }
         .padding(.leading, 12)

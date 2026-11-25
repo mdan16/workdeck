@@ -99,7 +99,7 @@ struct InboxPanelView: View {
             isFocused: model.focus == .form(.kind)
         ) { model.form.kind = $0 }
 
-        if model.form.kind == .awaitingReply {
+        if model.form.kind.hasCheck {
             ChoiceRow(
                 options: model.form.slotOptions.map { ($0, $0.label) },
                 selection: model.form.slot,

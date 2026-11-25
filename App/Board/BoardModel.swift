@@ -82,6 +82,7 @@ final class BoardModel {
     }
 
     var waiting: [LocatedTask] { DisplayRules.waiting(shownTasks) }
+    var replying: [LocatedTask] { DisplayRules.replying(shownTasks) }
     var inbox: [LocatedTask] { DisplayRules.inbox(shownTasks) }
     var tomorrow: [LocatedTask] { DisplayRules.tomorrow(shownTasks, today: today) }
 
@@ -109,7 +110,7 @@ final class BoardModel {
         switch mode.mode {
         case .normal: dueChecks.map(\.task) + todayShown
         case .focus, .meeting: []
-        case .closing: [inbox, waiting, tomorrow].flatMap { $0.prefix(Self.listLimit) }
+        case .closing: [inbox, replying, waiting, tomorrow].flatMap { $0.prefix(Self.listLimit) }
         }
     }
 
@@ -196,14 +197,54 @@ final class BoardModel {
 
     // MARK: - 返信確認
 
-    /// 返信あり・完了。
+    struct CheckAction {
+        var title: String
+        var prominent = false
+        var enabled = true
+        var perform: () -> Void
+    }
+
+    /// 浮上した確認のボタン（一覧で選んでいるときは、並び順の数字キーでも押せる）。
+    /// 相手の番（#待ち）と自分の番（#返信）で並びが変わる。
+    func actions(for check: DueCheck) -> [CheckAction] {
+        let open = CheckAction(title: "開く", prominent: check.suggestsReminder, enabled: check.chatLink != nil) { [weak self] in
+            self?.openCheck(check)
+        }
+        if check.isMyTurn {
+            return [
+                CheckAction(title: "返信した・完了") { [weak self] in self?.completeCheck(check) },
+                CheckAction(title: "返信した・待つ") { [weak self] in self?.sentCheck(check) },
+                CheckAction(title: "あとで") { [weak self] in self?.postponeCheck(check) },
+                open,
+            ]
+        }
+        return [
+            CheckAction(title: "返信あり・完了") { [weak self] in self?.completeCheck(check) },
+            CheckAction(title: "返信あり・こちらから返信") { [weak self] in self?.replyBackCheck(check) },
+            CheckAction(title: "返信あり・作業が発生") { [weak self] in self?.followUpCheck(check) },
+            CheckAction(title: "まだ") { [weak self] in self?.postponeCheck(check) },
+            open,
+        ]
+    }
+
+    /// 返信あり・完了（自分の番なら、返信した・完了）。
     func completeCheck(_ check: DueCheck) {
         runCheckAction("完了にできませんでした") { try $0.complete(check.task) }
     }
 
-    /// まだ：次の枠へ送る。
+    /// まだ（自分の番なら、あとで）：次の正時へ送る。
     func postponeCheck(_ check: DueCheck) {
         runCheckAction("次の枠へ送れませんでした") { try $0.postpone(check.task) }
+    }
+
+    /// 返信あり・こちらから返信：#返信 に付け替え、自分の番にする。
+    func replyBackCheck(_ check: DueCheck) {
+        runCheckAction("自分の番にできませんでした") { try $0.replyBack(check.task) }
+    }
+
+    /// 返信した・待つ：#待ち に付け替え、次の確認枠へ送る。
+    func sentCheck(_ check: DueCheck) {
+        runCheckAction("相手の番にできませんでした") { try $0.sent(check.task) }
     }
 
     /// 返信あり・作業が発生：受け箱パネルで新しいタスクを書いてもらい、保存したら元の確認を終える。
@@ -211,10 +252,10 @@ final class BoardModel {
         onFollowUp?(check)
     }
 
-    /// 催促する：チャットのリンクを開く。
-    func remindCheck(_ check: DueCheck) {
+    /// 開く：チャットのリンクを開く。
+    func openCheck(_ check: DueCheck) {
         guard let url = check.chatLink.flatMap({ URL(string: $0.url) }) else {
-            message = "催促に使うリンクがありません"
+            message = "開くリンクがありません"
             return
         }
         NSWorkspace.shared.open(url)

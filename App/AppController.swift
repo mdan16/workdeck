@@ -65,7 +65,7 @@ final class AppController {
         nudge.start()
         replyChecks.onSurfaced = { [weak self] count in
             guard let self else { return }
-            nudge.show("返信確認の時刻です（\(count)件）", actions: [
+            nudge.show("返信の確認の時刻です（\(count)件）", actions: [
                 NudgeController.Action(title: "確認する") { [weak self] in
                     self?.nudge.hide()
                     self?.inboxPanel.show()
