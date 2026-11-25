@@ -227,7 +227,7 @@ final class BoardModel {
 
     private func runCheckAction(_ failure: String, _ action: @escaping @Sendable (ReplyChecks) throws -> Void) {
         guard let root = settings.vaultURL else { return }
-        let service = ReplyChecks(vaultRoot: root, workHours: settings.workHours, clock: clock)
+        let service = ReplyChecks(vaultRoot: root, schedule: settings.checkSlots, clock: clock)
         Task {
             let result = await Task.detached { Result { try action(service) } }.value
             switch result {

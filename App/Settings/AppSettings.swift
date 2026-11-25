@@ -14,8 +14,6 @@ final class AppSettings {
         static let focusOnShortcut = "focusOnShortcut"
         static let focusOffShortcut = "focusOffShortcut"
         static let checkSlots = "checkSlots"
-        static let workStartHour = "workStartHour"
-        static let workEndHour = "workEndHour"
     }
 
     private let defaults: UserDefaults
@@ -55,19 +53,6 @@ final class AppSettings {
         CheckSlotSchedule(text: checkSlotsText) ?? .standard
     }
 
-    /// 返信確認で時刻を選べる作業時間（始業・終業の時）。
-    var workStartHour: Int {
-        didSet { defaults.set(workStartHour, forKey: Key.workStartHour) }
-    }
-
-    var workEndHour: Int {
-        didSet { defaults.set(workEndHour, forKey: Key.workEndHour) }
-    }
-
-    var workHours: WorkHours {
-        WorkHours(start: workStartHour, end: workEndHour)
-    }
-
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         vaultURL = defaults.string(forKey: Key.vaultPath).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -78,9 +63,5 @@ final class AppSettings {
         focusOnShortcut = defaults.string(forKey: Key.focusOnShortcut) ?? ""
         focusOffShortcut = defaults.string(forKey: Key.focusOffShortcut) ?? ""
         checkSlotsText = defaults.string(forKey: Key.checkSlots) ?? CheckSlotSchedule.standard.text
-        workStartHour = defaults.object(forKey: Key.workStartHour) == nil
-            ? WorkHours.standard.start : defaults.integer(forKey: Key.workStartHour)
-        workEndHour = defaults.object(forKey: Key.workEndHour) == nil
-            ? WorkHours.standard.end : defaults.integer(forKey: Key.workEndHour)
     }
 }

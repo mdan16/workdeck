@@ -183,7 +183,7 @@ private struct ChoiceRow<Value: Hashable>: View {
     let select: (Value) -> Void
 
     var body: some View {
-        // 選択肢が多いとき（返信確認の時刻）は横に動かし、選んでいるものが見えるようにする
+        // 選択肢が多いとき（確認枠を細かく設定したとき）は横に動かし、選んでいるものが見えるようにする
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {

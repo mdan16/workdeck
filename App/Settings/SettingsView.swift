@@ -40,27 +40,6 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            LabeledContent("作業時間") {
-                HStack(spacing: 6) {
-                    Picker("", selection: Binding(
-                        get: { controller.settings.workStartHour },
-                        set: { controller.settings.workStartHour = $0 }
-                    )) {
-                        ForEach(0..<24, id: \.self) { Text("\($0):00").tag($0) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 80)
-                    Text("〜")
-                    Picker("", selection: Binding(
-                        get: { controller.settings.workEndHour },
-                        set: { controller.settings.workEndHour = $0 }
-                    )) {
-                        ForEach(0..<24, id: \.self) { Text("\($0):00").tag($0) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 80)
-                }
-            }
             LabeledContent("確認枠の時刻") {
                 VStack(alignment: .trailing, spacing: 2) {
                     TextField("", text: Binding(

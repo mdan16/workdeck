@@ -36,9 +36,9 @@ final class InboxPanelController {
         }
     }
 
-    /// 返信確認で選べる時刻を、今の時刻と作業時間から作り直す。
+    /// 返信確認で選べる確認枠を、今の時刻から作り直す。
     private func updateSlotOptions() {
-        model.form.setSlotOptions(CheckSlotChoice.options(now: clock.now(), hours: settings.workHours, calendar: .current))
+        model.form.setSlotOptions(CheckSlotChoice.options(now: clock.now(), schedule: settings.checkSlots, calendar: .current))
     }
 
     /// 返信確認のタイトルとリンクを入れた入力欄にして、新しいタスクを書いてもらう。

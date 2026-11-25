@@ -25,37 +25,26 @@ struct CheckSlotScheduleTests {
         #expect(schedule.date(for: .tomorrowMorning, now: current, calendar: calendar) == at(morning.0, morning.1))
     }
 
-    @Test func hourIsToday() {
-        #expect(CheckSlotSchedule.standard.date(for: .hour(14), now: at(23, 11, 30), calendar: calendar) == at(23, 14))
+    func slot(_ hour: Int, _ minute: Int = 0) -> CheckSlotChoice {
+        .slot(CheckSlotSchedule.Time(hour: hour, minute: minute))
     }
 
-    @Test func optionsAreFutureHoursInWorkHours() {
-        let hours = WorkHours(start: 9, end: 18)
-        #expect(CheckSlotChoice.options(now: at(23, 11, 30), hours: hours, calendar: calendar)
-            == [.next] + (12...18).map(CheckSlotChoice.hour) + [.tomorrowMorning])
-        // ちょうど正時なら、その時刻は過ぎたものとして出さない
-        #expect(CheckSlotChoice.options(now: at(23, 18, 0), hours: hours, calendar: calendar) == [.next, .tomorrowMorning])
-        #expect(CheckSlotChoice.options(now: at(23, 7, 0), hours: hours, calendar: calendar).count == 2 + 10)
-        #expect(CheckSlotChoice.hour(9).label == "9:00")
+    @Test func slotIsToday() {
+        #expect(CheckSlotSchedule.standard.date(for: slot(15), now: at(23, 11, 30), calendar: calendar) == at(23, 15))
     }
 
-    @Test(arguments: [
-        // (今の時刻, 「まだ」で送る先)
-        ((23, 9, 0), (23, 10)),
-        ((23, 13, 59), (23, 14)),
-        ((23, 17, 30), (23, 18)),
-        ((23, 18, 0), (24, 9)),
-        ((23, 23, 10), (24, 9)),
-        ((23, 6, 15), (23, 9)),
-    ] as [((Int, Int, Int), (Int, Int))])
-    func nextHour(now: (Int, Int, Int), expected: (Int, Int)) {
-        let hours = WorkHours(start: 9, end: 18)
-        #expect(hours.nextHour(after: at(now.0, now.1, now.2), calendar: calendar) == at(expected.0, expected.1))
-    }
+    @Test func optionsAreRemainingSlotsAndTomorrow() {
+        let schedule = CheckSlotSchedule.standard
+        #expect(CheckSlotChoice.options(now: at(23, 11, 30), schedule: schedule, calendar: calendar)
+            == [slot(13), slot(15), slot(17), .tomorrowMorning])
+        // ちょうど枠の時刻なら、その枠は過ぎたものとして出さない
+        #expect(CheckSlotChoice.options(now: at(23, 17, 0), schedule: schedule, calendar: calendar) == [.tomorrowMorning])
+        #expect(CheckSlotChoice.options(now: at(23, 8, 0), schedule: schedule, calendar: calendar).count == 4 + 1)
 
-    @Test func workHoursAreClamped() {
-        #expect(WorkHours(start: 20, end: 8) == WorkHours(start: 20, end: 20))
-        #expect(WorkHours(start: -1, end: 30) == WorkHours(start: 0, end: 23))
+        let hourly = CheckSlotSchedule(text: "9:00, 9:30, 10:00")!
+        #expect(CheckSlotChoice.options(now: at(23, 9, 10), schedule: hourly, calendar: calendar)
+            == [slot(9, 30), slot(10), .tomorrowMorning])
+        #expect(slot(9, 30).label == "9:30")
     }
 
     @Test func monthBoundary() {

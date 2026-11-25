@@ -4,20 +4,20 @@ import Foundation
 public struct ReplyChecks: Sendable {
     private let vault: Vault
     private let state: StateStore
-    private let workHours: WorkHours
+    private let schedule: CheckSlotSchedule
     private let clock: any WorkdeckClock
     private let calendar: Calendar
 
     public init(
         vaultRoot: URL,
-        workHours: WorkHours = .standard,
+        schedule: CheckSlotSchedule = .standard,
         clock: any WorkdeckClock = SystemClock(),
         calendar: Calendar = .current,
         idGenerator: TaskIDGenerator = TaskIDGenerator()
     ) {
         vault = Vault(root: vaultRoot, clock: clock, calendar: calendar, idGenerator: idGenerator)
         state = StateStore(vaultRoot: vaultRoot, timeZone: calendar.timeZone)
-        self.workHours = workHours
+        self.schedule = schedule
         self.clock = clock
         self.calendar = calendar
     }
@@ -31,11 +31,11 @@ public struct ReplyChecks: Sendable {
         }
     }
 
-    /// まだ：1時間後（次の正時）へ送る。終業を過ぎるなら翌日の始業。送った先の時刻を返す。
+    /// まだ：次の確認枠へ送る。送った先の時刻を返す。
     @discardableResult
     public func postpone(_ task: LocatedTask) throws -> Date {
         guard let id = task.task.taskID else { throw VaultError.taskNotFound(taskID: "", path: task.path) }
-        let due = workHours.nextHour(after: clock.now(), calendar: calendar)
+        let due = schedule.date(for: .next, now: clock.now(), calendar: calendar)
         try state.postponeCheck(taskID: id, to: due)
         return due
     }

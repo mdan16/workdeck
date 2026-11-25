@@ -32,7 +32,7 @@ public struct InboxForm: Equatable, Sendable {
     public private(set) var linkCopiedAt: Date?
     public var kind: InboxKind = .memo
     public var slot: CheckSlotChoice = .next
-    /// 返信確認の確認する時刻の選択肢（今の時刻と作業時間から作る）。
+    /// 返信確認の確認枠の選択肢（今の時刻と確認枠から作る）。
     public private(set) var slotOptions: [CheckSlotChoice] = [.next, .tomorrowMorning]
     public private(set) var focus: Field = .title
 
@@ -92,7 +92,7 @@ public struct InboxForm: Equatable, Sendable {
         }
     }
 
-    /// 確認する時刻の選択肢を入れる。選んでいたものがなければ「次の枠」に戻す。
+    /// 確認枠の選択肢を入れる。選んでいたものがなければ先頭（次の枠）にする。
     public mutating func setSlotOptions(_ options: [CheckSlotChoice]) {
         guard !options.isEmpty else { return }
         slotOptions = options
