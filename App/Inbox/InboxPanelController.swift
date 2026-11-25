@@ -36,9 +36,15 @@ final class InboxPanelController {
         }
     }
 
+    /// 返信確認で選べる時刻を、今の時刻と作業時間から作り直す。
+    private func updateSlotOptions() {
+        model.form.setSlotOptions(CheckSlotChoice.options(now: clock.now(), hours: settings.workHours, calendar: .current))
+    }
+
     /// 返信確認のタイトルとリンクを入れた入力欄にして、新しいタスクを書いてもらう。
     private func startFollowUp(_ check: DueCheck) {
         model.reset(form: ReplyChecks.followUpForm(for: check.task), needsVault: false)
+        updateSlotOptions()
         model.status = .note("新しいタスクを書いて Enter で受け箱に入れます。元の返信確認は完了にします")
         followUpOf = check.task
         applyFocus()
@@ -58,6 +64,7 @@ final class InboxPanelController {
             ClipboardSuggestion.make(text: $0.text, copiedAt: $0.copiedAt, now: clock.now())
         }
         model.reset(form: InboxForm(suggestion: suggestion), needsVault: settings.vaultURL == nil)
+        updateSlotOptions()
         followUpOf = nil
         model.board.clearDone()
         model.board.reload()

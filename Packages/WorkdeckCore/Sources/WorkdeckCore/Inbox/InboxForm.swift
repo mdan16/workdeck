@@ -32,6 +32,8 @@ public struct InboxForm: Equatable, Sendable {
     public private(set) var linkCopiedAt: Date?
     public var kind: InboxKind = .memo
     public var slot: CheckSlotChoice = .next
+    /// 返信確認の確認する時刻の選択肢（今の時刻と作業時間から作る）。
+    public private(set) var slotOptions: [CheckSlotChoice] = [.next, .tomorrowMorning]
     public private(set) var focus: Field = .title
 
     public init() {}
@@ -82,9 +84,20 @@ public struct InboxForm: Equatable, Sendable {
         case .kind:
             kind = Self.stepped(kind, by: offset)
         case .slot:
-            slot = Self.stepped(slot, by: offset)
+            let index = slotOptions.firstIndex(of: slot) ?? 0
+            let count = slotOptions.count
+            slot = slotOptions[((index + offset) % count + count) % count]
         case .title, .link:
             break
+        }
+    }
+
+    /// 確認する時刻の選択肢を入れる。選んでいたものがなければ「次の枠」に戻す。
+    public mutating func setSlotOptions(_ options: [CheckSlotChoice]) {
+        guard !options.isEmpty else { return }
+        slotOptions = options
+        if !options.contains(slot) {
+            slot = options[0]
         }
     }
 

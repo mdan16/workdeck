@@ -1,17 +1,57 @@
 import Foundation
 
-/// 返信確認を登録するときの選び方。時刻は入力させず、確認枠から決める。
-public enum CheckSlotChoice: String, CaseIterable, Sendable {
+/// 返信確認を登録するときの選び方：次の確認枠、今日の時刻（1時間ごと）、明日の朝。
+public enum CheckSlotChoice: Hashable, Sendable {
     case next
-    case afternoon
+    /// 今日のその時刻（毎正時）。
+    case hour(Int)
     case tomorrowMorning
 
     public var label: String {
         switch self {
         case .next: "次の枠"
-        case .afternoon: "午後の枠"
+        case .hour(let hour): "\(hour):00"
         case .tomorrowMorning: "明日の朝"
         }
+    }
+
+    /// 受け箱で選べる選択肢：次の枠、今より後の今日の時刻（作業時間の中の毎正時）、明日の朝。
+    public static func options(now: Date, hours: WorkHours, calendar: Calendar) -> [CheckSlotChoice] {
+        let today = calendar.startOfDay(for: now)
+        let times = hours.range.filter { hour in
+            calendar.date(bySettingHour: hour, minute: 0, second: 0, of: today).map { $0 > now } ?? false
+        }
+        return [.next] + times.map(CheckSlotChoice.hour) + [.tomorrowMorning]
+    }
+}
+
+/// 時刻を選べる作業時間（始業から終業までの毎正時）。
+public struct WorkHours: Equatable, Sendable {
+    public static let standard = WorkHours(start: 9, end: 18)
+
+    public let start: Int
+    public let end: Int
+
+    /// 0〜23時に収め、終業が始業より前なら始業にそろえる。
+    public init(start: Int, end: Int) {
+        self.start = min(max(start, 0), 23)
+        self.end = min(max(end, self.start), 23)
+    }
+
+    public var range: ClosedRange<Int> { start...end }
+
+    /// 「まだ」で送る先：次の正時。終業を過ぎるなら、翌日の始業。
+    public func nextHour(after now: Date, calendar: Calendar) -> Date {
+        let hour = calendar.component(.hour, from: now) + 1
+        let today = calendar.startOfDay(for: now)
+        if hour <= end {
+            if hour < start {
+                return calendar.date(bySettingHour: start, minute: 0, second: 0, of: today)!
+            }
+            return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: today)!
+        }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        return calendar.date(bySettingHour: start, minute: 0, second: 0, of: tomorrow)!
     }
 }
 
@@ -68,12 +108,11 @@ public struct CheckSlotSchedule: Equatable, Sendable {
 
     /// 選び方に対応する確認の時刻。
     /// - 次の枠：今より後の、今日の最初の枠。なければ明日の最初の枠
-    /// - 午後の枠：今より後の、今日の12時以降の最初の枠。なければ明日の12時以降の最初の枠
+    /// - 時刻：今日のその時刻
     /// - 明日の朝：明日の最初の枠
     public func date(for choice: CheckSlotChoice, now: Date, calendar: Calendar) -> Date {
         let today = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
-        let afternoon = times.filter { $0.hour >= 12 }
 
         func first(_ candidates: [Time], on day: Date, after limit: Date?) -> Date? {
             candidates
@@ -84,9 +123,8 @@ public struct CheckSlotSchedule: Equatable, Sendable {
         switch choice {
         case .next:
             return first(times, on: today, after: now) ?? first(times, on: tomorrow, after: nil)!
-        case .afternoon:
-            guard !afternoon.isEmpty else { return date(for: .next, now: now, calendar: calendar) }
-            return first(afternoon, on: today, after: now) ?? first(afternoon, on: tomorrow, after: nil)!
+        case .hour(let hour):
+            return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: today)!
         case .tomorrowMorning:
             return first(times, on: tomorrow, after: nil)!
         }

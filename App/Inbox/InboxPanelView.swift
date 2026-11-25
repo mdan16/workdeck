@@ -101,7 +101,7 @@ struct InboxPanelView: View {
 
         if model.form.kind == .awaitingReply {
             ChoiceRow(
-                options: CheckSlotChoice.allCases.map { ($0, $0.label) },
+                options: model.form.slotOptions.map { ($0, $0.label) },
                 selection: model.form.slot,
                 isFocused: model.focus == .form(.slot)
             ) { model.form.slot = $0 }
@@ -183,23 +183,31 @@ private struct ChoiceRow<Value: Hashable>: View {
     let select: (Value) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(options, id: \.0) { value, label in
-                Button {
-                    select(value)
-                } label: {
-                    Text(label)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(value == selection ? Color.accentColor.opacity(0.25) : Color.clear)
-                        )
-                        .contentShape(Rectangle())
+        // 選択肢が多いとき（返信確認の時刻）は横に動かし、選んでいるものが見えるようにする
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(options, id: \.0) { value, label in
+                        Button {
+                            select(value)
+                        } label: {
+                            Text(label)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(value == selection ? Color.accentColor.opacity(0.25) : Color.clear)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .focusable(false)
+                        .id(value)
+                    }
                 }
-                .buttonStyle(.plain)
-                .focusable(false)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .onChange(of: selection) { proxy.scrollTo(selection) }
         }
         .padding(3)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))

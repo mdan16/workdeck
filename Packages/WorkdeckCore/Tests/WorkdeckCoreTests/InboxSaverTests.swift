@@ -19,8 +19,8 @@ struct InboxSaverTests {
             Link(label: "Teams", url: "https://teams.microsoft.com/l/message/..."), copiedAt: TempVault.fixedNow))
         form.title = "Aさん API仕様の回答確認"
         form.kind = .awaitingReply
-        form.setFocus(.slot)
-        form.step(1)  // 午後の枠
+        form.setSlotOptions(CheckSlotChoice.options(now: TempVault.fixedNow, hours: .standard, calendar: TempVault.calendar))
+        form.slot = .hour(13)
 
         let task = try saver(temp, ids: ["t0aa1"]).save(form)
 

@@ -40,6 +40,12 @@ struct InboxFormTests {
         #expect(form.focus == .slot)
         form.step(-1)
         #expect(form.slot == .tomorrowMorning)
+        form.setSlotOptions([.next, .hour(15), .hour(16), .tomorrowMorning])
+        form.step(-1)
+        #expect(form.slot == .hour(16))
+        // 選んでいたものがなくなったら、最初の選択肢に戻す
+        form.setSlotOptions([.next, .tomorrowMorning])
+        #expect(form.slot == .next)
         form.setFocus(.kind)
         form.step(-2)
         #expect(form.kind == .today)

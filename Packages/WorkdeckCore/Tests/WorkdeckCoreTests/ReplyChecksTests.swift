@@ -35,11 +35,11 @@ struct ReplyChecksTests {
         #expect(due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 10)))
         #expect(try store(temp).replyChecks()[waitingID] == ReplyCheck(due: due, postponed: 1))
 
-        clock.advance(minutes: 61)  // 10:01
+        clock.advance(minutes: 61)  // 10:01 → 1時間後の正時（11:00）
         try checks(temp, clock: clock).postpone(waitingTask(temp))
         let check = try #require(try store(temp).replyChecks()[waitingID])
         #expect(check.postponed == 2)
-        #expect(check.due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 13)))
+        #expect(check.due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 11)))
     }
 
     @Test func suggestsReminderAfterTwoPostpones() throws {
