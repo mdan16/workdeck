@@ -99,11 +99,13 @@ public struct StateStore: Sendable {
         }
     }
 
+    /// 確認の時刻を決め直す。「まだ」の回数は数え直す。
     public func setCheck(taskID: String, due: Date) throws {
         try update { root in
             var checks = root["checks"] as? [String: Any] ?? [:]
             var entry = checks[taskID] as? [String: Any] ?? [:]
             entry["due"] = formatter.string(from: due)
+            entry["postponed"] = nil
             checks[taskID] = entry
             root["checks"] = checks
         }

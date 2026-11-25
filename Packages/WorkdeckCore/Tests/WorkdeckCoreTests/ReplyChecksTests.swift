@@ -42,6 +42,38 @@ struct ReplyChecksTests {
         #expect(check.due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 13)))
     }
 
+    @Test func replyBackSwitchesToMyTurn() throws {
+        let temp = try TempVault()
+        try store(temp).setCheck(taskID: waitingID, due: TempVault.fixedNow - 3600)
+        try store(temp).postponeCheck(taskID: waitingID, to: TempVault.fixedNow - 60)
+        let before = try temp.text(inbox)
+
+        try checks(temp).replyBack(waitingTask(temp))
+
+        // タグだけを付け替え、ほかの行は変えない
+        #expect(try temp.text(inbox) == before.replacingOccurrences(
+            of: "回答確認 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕",
+            with: "回答確認 [Teams](https://teams.microsoft.com/l/message/...) #返信 ➕"))
+        // 自分の番として出したまま。「まだ」の回数は数え直す
+        #expect(try store(temp).replyChecks()[waitingID] == ReplyCheck(due: TempVault.fixedNow))
+        let surfaced = DisplayRules.dueChecks([try waitingTask(temp)], checks: try store(temp).replyChecks(), now: TempVault.fixedNow)
+        #expect(surfaced.first?.isMyTurn == true)
+    }
+
+    @Test func sentSwitchesToTheirTurnAtNextSlot() throws {
+        let temp = try TempVault()
+        try checks(temp).replyBack(waitingTask(temp))
+        let clock = TestClock()  // 09:00
+        clock.advance(minutes: 4 * 60 + 30)  // 13:30 → 次の枠は 15:00
+        let due = try checks(temp, clock: clock).sent(waitingTask(temp))
+
+        #expect(due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 15)))
+        let task = try waitingTask(temp)
+        #expect(task.task.tags == ["待ち"])
+        #expect(try store(temp).replyChecks()[waitingID] == ReplyCheck(due: due))
+        #expect(DisplayRules.dueChecks([task], checks: [waitingID: ReplyCheck(due: due)], now: due).first?.isMyTurn == false)
+    }
+
     @Test func suggestsReminderAfterTwoPostpones() throws {
         let temp = try TempVault()
         let task = try waitingTask(temp)

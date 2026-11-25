@@ -89,6 +89,7 @@ struct DisplayRulesTests {
             located("- [ ] 明日やる ⏳ 2026-11-24"),
         ]
         #expect(DisplayRules.waiting(tasks).map(\.task.title) == ["返信待ち"])
+        #expect(DisplayRules.replying(tasks + [located("- [ ] こちらから返信 #返信")]).map(\.task.title) == ["こちらから返信"])
         #expect(DisplayRules.inbox(tasks).map(\.task.title) == ["受け箱のメモ"])
         #expect(DisplayRules.tomorrow(tasks, today: today).map(\.task.title) == ["明日やる"])
     }

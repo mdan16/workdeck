@@ -11,6 +11,8 @@ struct InboxFormTests {
         #expect(form.focusOrder == [.title, .kind])
         form.kind = .awaitingReply
         #expect(form.focusOrder == [.title, .kind, .slot])
+        form.kind = .replyLater
+        #expect(form.focusOrder == [.title, .kind, .slot])
 
         form = InboxForm(suggestion: .link(teams, copiedAt: TempVault.fixedNow))
         #expect(form.focusOrder == [.title, .link, .kind])
@@ -35,7 +37,7 @@ struct InboxFormTests {
 
         form.setFocus(.kind)
         form.step(1)
-        #expect(form.kind == .awaitingReply)
+        #expect(form.kind == .replyLater)
         form.moveFocus()
         #expect(form.focus == .slot)
         form.step(-1)
@@ -84,6 +86,14 @@ struct InboxFormTests {
         form.kind = .awaitingReply
         #expect(try form.makeTask(today: today).line ==
             "- [ ] Aさん API仕様の回答確認 [Teams](https://teams.microsoft.com/l/message/...) #待ち ➕ 2026-11-23")
+    }
+
+    @Test func replyLaterLine() throws {
+        var form = InboxForm(suggestion: .link(teams, copiedAt: TempVault.fixedNow))
+        form.title = "Bさん 見積もりに返信"
+        form.kind = .replyLater
+        #expect(try form.makeTask(today: today).line ==
+            "- [ ] Bさん 見積もりに返信 [Teams](https://teams.microsoft.com/l/message/...) #返信 ➕ 2026-11-23")
     }
 
     @Test func todayLine() throws {

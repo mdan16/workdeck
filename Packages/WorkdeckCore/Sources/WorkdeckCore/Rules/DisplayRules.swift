@@ -14,7 +14,12 @@ public struct DueCheck: Equatable, Sendable {
         postponed >= Self.reminderThreshold
     }
 
-    /// 催促に使うチャットのリンク。
+    /// 自分が返信する番（`#返信`）か。そうでなければ相手の返信待ち。
+    public var isMyTurn: Bool {
+        task.task.tags.contains(InboxForm.replyTag)
+    }
+
+    /// 開くチャットのリンク。
     public var chatLink: Link? {
         task.task.links.first { ChatLink.link(from: $0.url) != nil } ?? task.task.links.first
     }
@@ -92,6 +97,11 @@ public enum DisplayRules {
     /// 浮上させる返信確認。集中・会議モードの間は、そのモードが終わるまで待つ。
     public static func surfacedChecks(_ tasks: [LocatedTask], checks: [String: ReplyCheck], now: Date, mode: WorkMode) -> [DueCheck] {
         mode.holdsReplyChecks ? [] : dueChecks(tasks, checks: checks, now: now)
+    }
+
+    /// `#返信` の付いた未完了のタスク（自分が返信する）。
+    public static func replying(_ tasks: [LocatedTask]) -> [LocatedTask] {
+        tasks.filter { isOpen($0.task) && $0.task.tags.contains(InboxForm.replyTag) }
     }
 
     /// `#待ち` の付いた未完了のタスク。

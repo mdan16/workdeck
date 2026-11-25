@@ -164,6 +164,21 @@ public struct TaskItem: Equatable, Sendable {
         setDate(.done, nil)
     }
 
+    /// タグを付け替える。`old` があればその位置で `new` に替え、なければ ID の手前に `new` を足す。
+    /// `new` がすでにあれば `old` を外すだけにする。
+    public mutating func replaceTag(_ old: String, with new: String) {
+        let oldIndex = tokens.firstIndex { if case .tag(let tag, _) = $0 { tag == old } else { false } }
+        if tags.contains(new) {
+            if let oldIndex { remove(at: oldIndex) }
+            return
+        }
+        if let oldIndex {
+            tokens[oldIndex] = .tag(new, raw: "#" + new)
+        } else {
+            insert(.tag(new, raw: "#" + new), at: insertionIndex(beforeID: true))
+        }
+    }
+
     // MARK: - 部品の追加と削除
 
     /// 末尾の空白の手前（`beforeID` なら、さらに 🆔 とブロックIDの手前）。

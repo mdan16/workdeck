@@ -3,15 +3,24 @@ import Foundation
 /// 受け箱に入れるタスクの種類。
 public enum InboxKind: String, CaseIterable, Sendable {
     case memo
+    /// 自分が返信する（`#返信`）。
+    case replyLater
+    /// 相手の返信を待つ（`#待ち`）。
     case awaitingReply
     case today
 
     public var label: String {
         switch self {
         case .memo: "ただのメモ"
-        case .awaitingReply: "返信確認"
+        case .replyLater: "あとで返信"
+        case .awaitingReply: "返信待ち"
         case .today: "今日やる"
         }
+    }
+
+    /// 確認する時刻を選ぶ種類か。
+    public var hasCheck: Bool {
+        self == .replyLater || self == .awaitingReply
     }
 }
 
@@ -25,14 +34,17 @@ public struct InboxForm: Equatable, Sendable {
         case title, link, kind, slot
     }
 
+    /// 相手の返信を待っている印。
     public static let waitingTag = "待ち"
+    /// 自分が返信する印。返信したら `#待ち` に付け替える。
+    public static let replyTag = "返信"
 
     public var title = ""
     public private(set) var link: Link?
     public private(set) var linkCopiedAt: Date?
     public var kind: InboxKind = .memo
     public var slot: CheckSlotChoice = .next
-    /// 返信確認の確認枠の選択肢（今の時刻と確認枠から作る）。
+    /// あとで返信・返信待ちの確認枠の選択肢（今の時刻と確認枠から作る）。
     public private(set) var slotOptions: [CheckSlotChoice] = [.next, .tomorrowMorning]
     public private(set) var focus: Field = .title
 
@@ -62,7 +74,7 @@ public struct InboxForm: Equatable, Sendable {
         var order: [Field] = [.title]
         if link != nil { order.append(.link) }
         order.append(.kind)
-        if kind == .awaitingReply { order.append(.slot) }
+        if kind.hasCheck { order.append(.slot) }
         return order
     }
 
@@ -116,7 +128,7 @@ public struct InboxForm: Equatable, Sendable {
         return TaskItem(
             title: trimmed,
             links: link.map { [$0] } ?? [],
-            tags: kind == .awaitingReply ? [Self.waitingTag] : [],
+            tags: kind == .awaitingReply ? [Self.waitingTag] : kind == .replyLater ? [Self.replyTag] : [],
             scheduled: kind == .today ? today : nil,
             created: today
         )

@@ -36,6 +36,18 @@ struct InboxSaverTests {
         #expect(try temp.text(".workdeck/state.json").contains(#""due" : "2026-11-23T13:00:00+09:00""#))
     }
 
+    @Test func savesReplyLaterWithCheckSlot() throws {
+        let temp = try TempVault()
+        var form = InboxForm()
+        form.title = "Bさん 見積もりに返信"
+        form.kind = .replyLater
+        let task = try saver(temp, ids: ["t0aa2"]).save(form)
+        #expect(task.tags == ["返信"])
+        let due = try StateStore(vaultRoot: temp.root, timeZone: TempVault.calendar.timeZone).checkDue(taskID: "t0aa2")
+        // 9:00 の次の枠は 10:00
+        #expect(due == TempVault.calendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 10)))
+    }
+
     @Test func memoDoesNotTouchState() throws {
         let temp = try TempVault()
         var form = InboxForm()

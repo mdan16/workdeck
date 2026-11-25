@@ -31,13 +31,35 @@ public struct ReplyChecks: Sendable {
         }
     }
 
-    /// まだ：次の確認枠へ送る。送った先の時刻を返す。
+    /// 返信あり・こちらから返信：`#待ち` を `#返信` に付け替える。確認は出したまま（自分の番として）にする。
+    public func replyBack(_ task: LocatedTask) throws {
+        let id = try requireID(task)
+        try vault.updateTask(taskID: id, in: task.path) { $0.replaceTag(InboxForm.waitingTag, with: InboxForm.replyTag) }
+        try state.setCheck(taskID: id, due: clock.now())
+    }
+
+    /// 返信した・待つ：`#返信` を `#待ち` に付け替え、次の確認枠で相手の返信を確かめる。送った先の時刻を返す。
+    @discardableResult
+    public func sent(_ task: LocatedTask) throws -> Date {
+        let id = try requireID(task)
+        try vault.updateTask(taskID: id, in: task.path) { $0.replaceTag(InboxForm.replyTag, with: InboxForm.waitingTag) }
+        let due = schedule.date(for: .next, now: clock.now(), calendar: calendar)
+        try state.setCheck(taskID: id, due: due)
+        return due
+    }
+
+    /// まだ（自分の番なら「あとで」）：次の確認枠へ送る。送った先の時刻を返す。
     @discardableResult
     public func postpone(_ task: LocatedTask) throws -> Date {
-        guard let id = task.task.taskID else { throw VaultError.taskNotFound(taskID: "", path: task.path) }
+        let id = try requireID(task)
         let due = schedule.date(for: .next, now: clock.now(), calendar: calendar)
         try state.postponeCheck(taskID: id, to: due)
         return due
+    }
+
+    private func requireID(_ task: LocatedTask) throws -> String {
+        guard let id = task.task.taskID else { throw VaultError.taskNotFound(taskID: "", path: task.path) }
+        return id
     }
 
     /// 返信あり・作業が発生：受け箱に入れる新しいタスクの入力欄（タイトルとリンクを引き継ぐ）。

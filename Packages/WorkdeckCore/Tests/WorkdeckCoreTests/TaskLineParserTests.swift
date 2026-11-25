@@ -58,6 +58,23 @@ struct TaskLineParserTests {
         #expect(broken.start == nil)
     }
 
+    @Test func replaceTag() throws {
+        var task = try #require(TaskItem(line: "- [ ] 返信 [Teams](https://example.com) #待ち #仕事 ➕ 2026-11-22 🆔 abc123"))
+        task.replaceTag("待ち", with: "返信")
+        #expect(task.line == "- [ ] 返信 [Teams](https://example.com) #返信 #仕事 ➕ 2026-11-22 🆔 abc123")
+        #expect(task.title == "返信")
+
+        // 付け替え元がなければ、ID の手前に足す
+        var plain = try #require(TaskItem(line: "- [ ] メモ 🆔 abc123"))
+        plain.replaceTag("返信", with: "待ち")
+        #expect(plain.line == "- [ ] メモ #待ち 🆔 abc123")
+
+        // 付け替え先がすでにあれば、元を外すだけ
+        var both = try #require(TaskItem(line: "- [ ] 両方 #返信 #待ち"))
+        both.replaceTag("返信", with: "待ち")
+        #expect(both.line == "- [ ] 両方 #待ち")
+    }
+
     @Test func unknownEmojiStaysInTitle() throws {
         let task = try #require(TaskItem(line: "- [ ] お店を探す 🍣 #雑務"))
         #expect(task.title == "お店を探す 🍣")

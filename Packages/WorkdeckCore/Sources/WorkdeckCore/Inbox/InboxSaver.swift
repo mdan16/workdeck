@@ -25,7 +25,7 @@ public struct InboxSaver: Sendable {
     @discardableResult
     public func save(_ form: InboxForm) throws -> TaskItem {
         let task = try vault.appendToInbox(form.makeTask(today: vault.today))
-        if form.kind == .awaitingReply, let id = task.taskID {
+        if form.kind.hasCheck, let id = task.taskID {
             let due = schedule.date(for: form.slot, now: clock.now(), calendar: calendar)
             try state.setCheck(taskID: id, due: due)
         }
