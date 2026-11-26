@@ -47,13 +47,15 @@ public enum DisplayRules {
         task.status == .open || task.status == .other("/")
     }
 
+    /// 「今日」に入るか：未完了で、開始日 🛫・予定日 ⏳・期限 📅 のどれかが今日以前。
+    static func isToday(_ task: TaskItem, today: TaskDate) -> Bool {
+        isOpen(task) && [task.start, task.scheduled, task.due].contains { $0.map { $0 <= today } ?? false }
+    }
+
     /// 「今日」：未完了で、開始日 🛫・予定日 ⏳・期限 📅 のどれかが今日以前のもの。
     /// 自分で並べた順（`order`）を守り、並べていないものは末尾に、期限が近い順 → 予定日が古い順 → 開始日が古い順 → 作成日順で入れる。
     public static func today(_ tasks: [LocatedTask], today: TaskDate, order: [String]) -> [LocatedTask] {
-        let candidates = tasks.filter { located in
-            let task = located.task
-            return isOpen(task) && [task.start, task.scheduled, task.due].contains { $0.map { $0 <= today } ?? false }
-        }
+        let candidates = tasks.filter { isToday($0.task, today: today) }
         let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
 
         let ordered = candidates

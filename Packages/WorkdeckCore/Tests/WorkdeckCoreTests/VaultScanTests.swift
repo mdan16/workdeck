@@ -21,20 +21,36 @@ struct VaultScanTests {
     @Test func pickerOrder() throws {
         let temp = try TempVault()
         let tasks = try temp.vault().allTasks()
-        let today = date("2026-11-23")
-        let titles = TaskPicker.candidates(from: tasks, today: today).map(\.task.title)
-        // 予定日が今日以前のもの（古い順）が先。完了済みは出ない。明日以降の予定のものは後ろ
-        #expect(titles.first == "Bさんの変更を確認")
+        let titles = TaskPicker.candidates(from: tasks, today: date("2026-11-23"), order: []).map(\.task.title)
+        // 「今日」（期限が近い順）が先。完了済みは出ない。明日以降の予定や予定のないものは後ろ（ファイル順）
+        #expect(Array(titles.prefix(2)) == ["Bさんの変更を確認", "進行中の調査"])
         #expect(!titles.contains("設計メモを書く"))
-        #expect(titles.contains("進行中の調査"))
         #expect(titles.firstIndex(of: "PROJ-123 ログイン修正")! > titles.firstIndex(of: "ログ調査の手順をまとめる")!)
     }
 
-    @Test func pickerQuery() throws {
+    @Test func pickerKeepsTodayOrder() throws {
         let temp = try TempVault()
         let tasks = try temp.vault().allTasks()
-        let found = TaskPicker.candidates(from: tasks, today: date("2026-11-23"), query: "proj ログイン")
+        let titles = TaskPicker.candidates(from: tasks, today: date("2026-11-23"), order: ["mvq7r3df"]).map(\.task.title)
+        #expect(Array(titles.prefix(2)) == ["進行中の調査", "Bさんの変更を確認"])
+    }
+
+    @Test func pickerShowsOnlyTodayWithoutQuery() throws {
+        let temp = try TempVault()
+        let today = date("2026-11-23")
+        let candidates = TaskPicker.candidates(from: try temp.vault().allTasks(), today: today, order: [])
+        #expect(TaskPicker.filter(candidates, today: today, query: "").map(\.task.title) == ["Bさんの変更を確認", "進行中の調査"])
+        #expect(TaskPicker.filter(candidates, today: today, query: "  ").map(\.task.title) == ["Bさんの変更を確認", "進行中の調査"])
+    }
+
+    @Test func pickerQuerySearchesEverything() throws {
+        let temp = try TempVault()
+        let today = date("2026-11-23")
+        let candidates = TaskPicker.candidates(from: try temp.vault().allTasks(), today: today, order: [])
+        let found = TaskPicker.filter(candidates, today: today, query: "proj ログイン")
         #expect(found.map(\.task.title) == ["10:00 - 11:30 集中 PROJ-123 ログイン修正", "PROJ-123 ログイン修正"])
+        // 「今日」のタスクも、入力で探せる
+        #expect(TaskPicker.filter(candidates, today: today, query: "bさん").map(\.task.title) == ["Bさんの変更を確認"])
     }
 }
 

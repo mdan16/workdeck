@@ -48,7 +48,8 @@ final class ListPickerController<Item: Sendable> {
     struct Configuration {
         var placeholder: String
         var hint: String
-        var emptyText: String
+        /// 候補がないときの文言（入力中の文字から決める）。
+        var emptyText: (String) -> String
         /// 一覧を読む。失敗したら、その理由をパネルに出す。
         var load: @MainActor () async throws -> [Item]
         var row: (Item) -> PickerRow
@@ -207,7 +208,7 @@ struct ListPickerView<Item: Sendable>: View {
                 Text("読み込み中…").foregroundStyle(.secondary)
                 Spacer()
             } else if candidates.isEmpty {
-                Text(configuration.emptyText).foregroundStyle(.secondary)
+                Text(configuration.emptyText(model.query)).foregroundStyle(.secondary)
                 Spacer()
             } else {
                 ScrollViewReader { proxy in

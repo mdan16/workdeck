@@ -80,21 +80,24 @@ extension Vault {
     }
 }
 
-/// タイマーで計測するタスクを選ぶときの候補の並び。
+/// タイマーで計測するタスクを選ぶときの候補。
 public enum TaskPicker {
-    /// 未完了のタスクを、予定日が今日以前のもの（古い順）→ それ以外（ファイル順）に並べ、`query` で絞り込む。
-    public static func candidates(from tasks: [LocatedTask], today: TaskDate, query: String = "") -> [LocatedTask] {
+    /// 未完了のタスクを、「今日」（`DisplayRules.today` と同じ順）→ それ以外（ファイル順）に並べる。
+    public static func candidates(from tasks: [LocatedTask], today: TaskDate, order: [String]) -> [LocatedTask] {
+        let open = tasks.filter { DisplayRules.isOpen($0.task) }
+        let todays = DisplayRules.today(open, today: today, order: order)
+        return todays + open.filter { !todays.contains($0) }
+    }
+
+    /// 何も入力していなければ「今日」だけを、入力したら `candidates` 全体から `query` を含むものを出す。
+    public static func filter(_ candidates: [LocatedTask], today: TaskDate, query: String) -> [LocatedTask] {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
-        let open = tasks.filter { located in
-            guard located.task.status == .open || located.task.status == .other("/") else { return false }
+        guard !words.isEmpty else {
+            return candidates.filter { DisplayRules.isToday($0.task, today: today) }
+        }
+        return candidates.filter { located in
             let title = located.task.title.lowercased()
             return words.allSatisfy { title.contains($0) }
         }
-        let dueToday = open.enumerated()
-            .filter { ($0.element.task.scheduled.map { $0 <= today }) ?? false }
-            .sorted { ($0.element.task.scheduled!, $0.offset) < ($1.element.task.scheduled!, $1.offset) }
-            .map(\.element)
-        let others = open.filter { ($0.task.scheduled.map { $0 > today }) ?? true }
-        return dueToday + others
     }
 }

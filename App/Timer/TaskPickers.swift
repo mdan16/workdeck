@@ -8,10 +8,17 @@ enum Pickers {
         ListPickerController(.init(
             placeholder: "計測するタスクを探す",
             hint: "↑↓で選ぶ　Enterで計測を始める　Escで閉じる",
-            emptyText: "タスクが見つかりません",
+            emptyText: { query in
+                query.trimmingCharacters(in: .whitespaces).isEmpty ? "今日のタスクはありません。名前で探せます" : "タスクが見つかりません"
+            },
             load: {
                 let root = try vaultRoot(settings)
-                return try await load { try Vault(root: root, clock: clock).allTasks() }
+                let today = TaskDate(date: clock.now(), calendar: .current)
+                return try await load {
+                    let tasks = try Vault(root: root, clock: clock).allTasks()
+                    let order = try StateStore(vaultRoot: root).todayOrder()
+                    return TaskPicker.candidates(from: tasks, today: today, order: order)
+                }
             },
             row: { located in
                 let note = noteName(located.path)
@@ -19,7 +26,7 @@ enum Pickers {
                 return PickerRow(title: located.task.title, detail: detail)
             },
             filter: { tasks, query in
-                TaskPicker.candidates(from: tasks, today: TaskDate(date: clock.now(), calendar: .current), query: query)
+                TaskPicker.filter(tasks, today: TaskDate(date: clock.now(), calendar: .current), query: query)
             },
             choose: { located in
                 await timer.begin(located)
@@ -32,7 +39,7 @@ enum Pickers {
         ListPickerController(.init(
             placeholder: "会議メモを探す",
             hint: "新しく更新したノートから　Enterで選んでObsidianで開く　Escで閉じる",
-            emptyText: "ノートが見つかりません",
+            emptyText: { _ in "ノートが見つかりません" },
             load: {
                 let root = try vaultRoot(settings)
                 return try await load { try Vault(root: root).notesByModified() }
@@ -56,7 +63,7 @@ enum Pickers {
         ListPickerController(.init(
             placeholder: "移す先のノートを探す",
             hint: "新しく更新したノートから　Enterで移す　Escで閉じる",
-            emptyText: "ノートが見つかりません",
+            emptyText: { _ in "ノートが見つかりません" },
             load: {
                 let root = try vaultRoot(settings)
                 let location = DailyNoteLocation.load(vaultRoot: root)
