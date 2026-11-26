@@ -34,6 +34,7 @@ final class AppController {
     }
 
     @ObservationIgnored private(set) lazy var settingsWindow = SettingsWindowController(controller: self)
+    @ObservationIgnored private(set) lazy var planWindow = PlanWindowController(model: PlanModel(settings: settings, clock: clock))
 
     init() {
         timer = TimerController(settings: settings, clock: clock)

@@ -7,7 +7,7 @@ import SwiftUI
 /// メニューバーのアイコンが隠れていても、アプリをもう一度開けば設定画面が出るようにするため。
 @MainActor
 final class SettingsWindowController {
-    private static let size = NSSize(width: 480, height: 500)
+    private static let size = NSSize(width: 480, height: 580)
 
     private let controller: AppController
     private var window: NSWindow?
