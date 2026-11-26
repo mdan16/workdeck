@@ -96,7 +96,15 @@ struct PlanView: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("タイムライン").font(.subheadline.weight(.semibold))
+            HStack {
+                Text("タイムライン").font(.subheadline.weight(.semibold))
+                Spacer()
+                Button("組み直す") { model.reschedule() }
+                    .help("まだ終わっていない集中ブロックを、今から順番に空き時間へ入れ直します")
+            }
+            if let notice = model.notice {
+                Text(notice).font(.caption).foregroundStyle(.orange)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(model.rows) { row in

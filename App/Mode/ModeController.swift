@@ -51,7 +51,7 @@ final class ModeController {
         guard mode != state.mode else { return }
         switch mode {
         case .meeting:
-            Task { await startMeeting() }
+            Task { await startMeeting(titled: nil) }
         case .focus:
             apply(ModeState(mode: .focus, since: clock.now()))
             if timer.session == nil {
@@ -65,14 +65,17 @@ final class ModeController {
         }
     }
 
-    /// 作業のタイマーを止めてから会議モードにする。
-    private func startMeeting() async {
+    /// 作業のタイマーを止めてから会議モードにする。`title` があれば会議の名前にする（計画の会議から始めるとき）。
+    func startMeeting(titled title: String?) async {
+        guard state.mode != .meeting else { return }
         guard let root = settings.vaultURL else { return }
         let clock = clock
         let result = await Task.detached { Result { try MeetingLog(vaultRoot: root, clock: clock).start() } }.value
         switch result {
         case .success(let stopped):
-            apply(ModeState(mode: .meeting, since: clock.now()))
+            var next = ModeState(mode: .meeting, since: clock.now())
+            next.meetingTitle = title
+            apply(next)
             timer.reload()
             if stopped == .tooShort {
                 show("1分未満のため、作業は記録しませんでした")

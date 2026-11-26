@@ -34,6 +34,8 @@ final class PlanModel {
     private(set) var hasDailyNote = true
     private(set) var dailyNotePath = ""
     private(set) var message: String?
+    /// エラーではない知らせ（組み直しで外したブロックなど）。
+    var notice: String?
     /// クリックで配置するために選んでいるタスク。
     var selectedTaskKey: String?
 
@@ -157,6 +159,16 @@ final class PlanModel {
             case .failure(let error):
                 message = "入れられませんでした（\(error)）"
             }
+        }
+    }
+
+    /// 組み直す：まだ終わっていない集中ブロックを、今から順番に空き時間へ入れ直す。
+    func reschedule() {
+        let (next, overflow) = plan.rescheduled(
+            from: ClockTime(date: clock.now(), calendar: .current), day: day, routine: routine)
+        save(next)
+        if !overflow.isEmpty {
+            notice = "入りきらないブロックを外しました：\(overflow.map(\.title).joined(separator: "、"))（締めで決めます）"
         }
     }
 

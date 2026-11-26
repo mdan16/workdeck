@@ -34,6 +34,8 @@ final class AppController {
     }
 
     @ObservationIgnored private(set) lazy var settingsWindow = SettingsWindowController(controller: self)
+    @ObservationIgnored private(set) lazy var planWatcher = PlanWatcher(
+        settings: settings, mode: mode, timer: timer, nudge: nudge, clock: clock)
     @ObservationIgnored private(set) lazy var planWindow = PlanWindowController(model: PlanModel(settings: settings, clock: clock))
 
     init() {
@@ -78,6 +80,7 @@ final class AppController {
             self?.replyChecks.refresh()
         }
         replyChecks.start()
+        planWatcher.start()
     }
 
     func setMiniWindowVisible(_ visible: Bool) {
