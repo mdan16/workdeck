@@ -39,7 +39,13 @@ struct BoardView: View {
     let focused: Bool
     let nextStepFocused: FocusState<Bool>.Binding
     let meetingTitleFocused: FocusState<Bool>.Binding
+    /// 集中する長さの選択肢にいるとき（枠を付ける）。
+    var focusLengthFocused = false
+    /// 「自由…」の入力欄をクリックしたとき。
+    var onCustomFocusField: () -> Void = {}
     var pickTask: () -> Void
+
+    @FocusState private var customFocusFieldFocused: Bool
     var chooseMeetingNote: () -> Void
 
     var body: some View {
@@ -117,14 +123,59 @@ struct BoardView: View {
                 Button("計測するタスクを選ぶ", action: pickTask).focusable(false)
             }
         }
+        focusLengthPicker
         if let remaining = board.mode.state.focusRemaining(now: board.clock.now()) {
             TimelineView(.periodic(from: board.mode.state.since, by: 1)) { _ in
                 let left = Int(board.mode.state.focusRemaining(now: board.clock.now()) ?? remaining)
-                Text(left > 0 ? String(format: "残り %d:%02d", left / 60, left % 60) : "50分たちました")
+                Text(left > 0 ? String(format: "残り %d:%02d", left / 60, left % 60) : "\(board.mode.state.focusLength)分たちました")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// 集中する長さ（← → か ⌃P・⌃N で選ぶ。「自由…」で分を入れる）。
+    private var focusLengthPicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text("集中する長さ").font(.caption).foregroundStyle(.secondary)
+                ForEach(board.focusOptions, id: \.self) { minutes in
+                    chip("\(minutes)分", selected: !board.customFocusSelected && minutes == board.mode.state.focusLength) {
+                        board.chooseFocus(minutes)
+                    }
+                }
+                chip("自由…", selected: board.customFocusSelected) {
+                    board.beginCustomFocus()
+                }
+            }
+            .padding(3)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: focusLengthFocused ? 2 : 0))
+            if board.customFocusSelected {
+                HStack(spacing: 4) {
+                    TextField("分", text: $board.customFocusDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 80)
+                        .focused($customFocusFieldFocused)
+                    Text("分（Enterで決める）").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .onChange(of: board.customFocusRequest) { customFocusFieldFocused = true }
+        .onChange(of: customFocusFieldFocused) {
+            if customFocusFieldFocused { onCustomFocusField() }
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.1)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
     }
 
     // MARK: - 会議

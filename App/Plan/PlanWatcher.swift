@@ -56,7 +56,7 @@ final class PlanWatcher {
             nudge.show("\(time) 集中ブロック：\(title) を始めますか？", actions: [
                 NudgeController.Action(title: "始める") { [weak self] in
                     self?.nudge.hide()
-                    self?.startFocus(taskID: id, path: path)
+                    self?.startFocus(taskID: id, path: path, minutes: entry.range.minutes)
                 },
             ])
         case .meeting(let name):
@@ -72,8 +72,8 @@ final class PlanWatcher {
         }
     }
 
-    /// 集中ブロックのタスクの計測を始めて、集中モードにする。
-    private func startFocus(taskID: String, path: String) {
+    /// 集中ブロックのタスクの計測を始めて、ブロックの長さで集中モードにする。
+    private func startFocus(taskID: String, path: String, minutes: Int) {
         guard let root = settings.vaultURL else { return }
         let clock = clock
         Task {
@@ -85,7 +85,7 @@ final class PlanWatcher {
                 return
             }
             if await timer.begin(task) == nil {
-                mode.select(.focus)
+                mode.startFocus(minutes: minutes)
             }
         }
     }

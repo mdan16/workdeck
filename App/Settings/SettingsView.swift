@@ -50,6 +50,33 @@ struct SettingsView: View {
                     start: Binding(get: { controller.settings.lunchStartMinutes }, set: { controller.settings.lunchStartMinutes = $0 }),
                     end: Binding(get: { controller.settings.lunchEndMinutes }, set: { controller.settings.lunchEndMinutes = $0 }))
             }
+            LabeledContent("集中する長さ") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 6) {
+                        TextField("", text: Binding(
+                            get: { controller.settings.focusChoicesText },
+                            set: { controller.settings.focusChoicesText = $0 }
+                        ), prompt: Text("15, 25, 50, 90"))
+                        .frame(width: 150)
+                        Text("分　既定")
+                        Picker("", selection: Binding(
+                            get: { controller.settings.defaultFocusMinutes },
+                            set: { controller.settings.defaultFocusMinutes = $0 }
+                        )) {
+                            ForEach(Array(Set(controller.settings.focusChoices + [controller.settings.defaultFocusMinutes])).sorted(), id: \.self) {
+                                Text("\($0)分").tag($0)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 80)
+                    }
+                    if WorkMode.focusChoices(text: controller.settings.focusChoicesText) == nil {
+                        Text("「15, 25, 50」の形で入れてください（読めない間は初期値を使います）")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
             LabeledContent("確認枠の時刻") {
                 VStack(alignment: .trailing, spacing: 2) {
                     TextField("", text: Binding(

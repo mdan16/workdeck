@@ -69,7 +69,7 @@ final class AppController {
         mode.onNeedsTask = { [weak self] in self?.taskPicker.show() }
         mode.onFocusEnded = { [weak self] in
             guard let self else { return }
-            nudge.show("集中の50分が終わりました", actions: [
+            nudge.show("集中の\(mode.state.focusLength)分が終わりました", actions: [
                 NudgeController.Action(title: "通常に戻る") { [weak self] in
                     self?.nudge.hide()
                     self?.mode.select(.normal)

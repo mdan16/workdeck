@@ -4,7 +4,7 @@ import WorkdeckCore
 
 /// 今のモードと、切り替えたときの動き。
 ///
-/// - 集中：設定したショートカット（ショートカットアプリ）で通知を止め、50分を数える。計測中でなければタスクを選ぶ
+/// - 集中：設定したショートカット（ショートカットアプリ）で通知を止め、選んだ長さ（既定は設定の長さ）を数える。計測中でなければタスクを選ぶ
 /// - 会議：作業のタイマーを止める。会議メモと名前は会議モードの間に選べる。抜けたら `## 作業時間` に `#会議` 付きで記録する
 /// - 締め：タイマーを止める
 @MainActor
@@ -17,13 +17,14 @@ final class ModeController {
     private let settings: AppSettings
     private let timer: TimerController
     private let clock: any WorkdeckClock
-    /// 集中の50分が終わったとき。
+    /// 集中する長さが終わったとき。
     @ObservationIgnored var onFocusEnded: (() -> Void)?
     /// モードが変わったとき（集中・会議が終わったら、待たせていた返信確認を出すため）。
     @ObservationIgnored var onModeChanged: ((WorkMode) -> Void)?
     /// 集中モードにしたが計測中のタスクがないとき。
     @ObservationIgnored var onNeedsTask: (() -> Void)?
     @ObservationIgnored private var focusEndTimer: Timer?
+    @ObservationIgnored private var saving: Task<Void, Never>?
 
     init(settings: AppSettings, timer: TimerController, clock: any WorkdeckClock) {
         self.settings = settings
@@ -53,7 +54,7 @@ final class ModeController {
         case .meeting:
             Task { await startMeeting(titled: nil) }
         case .focus:
-            apply(ModeState(mode: .focus, since: clock.now()))
+            startFocus(minutes: settings.defaultFocusMinutes)
             if timer.session == nil {
                 onNeedsTask?()
             }
@@ -63,6 +64,25 @@ final class ModeController {
         case .normal:
             apply(ModeState(mode: .normal, since: clock.now()))
         }
+    }
+
+    /// 集中モードにする（集中ブロックから始めるときは、ブロックの長さを渡す）。すでに集中モードなら長さだけ変える。
+    func startFocus(minutes: Int) {
+        if state.mode == .focus {
+            setFocusMinutes(minutes)
+        } else {
+            apply(ModeState(mode: .focus, since: clock.now(), focusMinutes: minutes))
+        }
+    }
+
+    /// 集中する長さを変える。始めた時刻から、その長さで数え直す。
+    func setFocusMinutes(_ minutes: Int) {
+        guard state.mode == .focus, WorkMode.focusMinutesRange.contains(minutes) else { return }
+        var next = state
+        next.focusMinutes = minutes
+        state = next
+        scheduleFocusEnd()
+        save(next)
     }
 
     /// 作業のタイマーを止めてから会議モードにする。`title` があれば会議の名前にする（計画の会議から始めるとき）。
@@ -143,9 +163,12 @@ final class ModeController {
         }
     }
 
+    /// 続けて変えたときに、前の保存があとから終わって新しい値を上書きしないよう、保存は順番に行う。
     private func save(_ state: ModeState) {
         guard let root = settings.vaultURL else { return }
-        Task {
+        let previous = saving
+        saving = Task {
+            await previous?.value
             let result = await Task.detached { Result { try StateStore(vaultRoot: root).setMode(state) } }.value
             if case .failure(let error) = result {
                 show("モードを保存できませんでした（\(error)）")

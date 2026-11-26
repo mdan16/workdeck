@@ -19,6 +19,8 @@ final class AppSettings {
         static let lunchStart = "lunchStartMinutes"
         static let lunchEnd = "lunchEndMinutes"
         static let miniWindowOrigin = "miniWindowOrigin"
+        static let focusChoices = "focusChoices"
+        static let defaultFocusMinutes = "defaultFocusMinutes"
     }
 
     private let defaults: UserDefaults
@@ -96,6 +98,20 @@ final class AppSettings {
         }
     }
 
+    /// 集中する長さの選択肢（`15, 25, 50, 90` の形）。読めなければ初期値を使う。
+    var focusChoicesText: String {
+        didSet { defaults.set(focusChoicesText, forKey: Key.focusChoices) }
+    }
+
+    var focusChoices: [Int] {
+        WorkMode.focusChoices(text: focusChoicesText) ?? WorkMode.standardFocusChoices
+    }
+
+    /// 集中モードにしたときの既定の長さ（分）。
+    var defaultFocusMinutes: Int {
+        didSet { defaults.set(defaultFocusMinutes, forKey: Key.defaultFocusMinutes) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         vaultURL = defaults.string(forKey: Key.vaultPath).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -113,6 +129,9 @@ final class AppSettings {
         dayEndMinutes = minutes(Key.dayEnd, 18 * 60)
         lunchStartMinutes = minutes(Key.lunchStart, 12 * 60)
         lunchEndMinutes = minutes(Key.lunchEnd, 13 * 60)
+        focusChoicesText = defaults.string(forKey: Key.focusChoices)
+            ?? WorkMode.standardFocusChoices.map(String.init).joined(separator: ", ")
+        defaultFocusMinutes = minutes(Key.defaultFocusMinutes, WorkMode.defaultFocusMinutes)
         miniWindowOrigin = (defaults.array(forKey: Key.miniWindowOrigin) as? [Double]).flatMap { values in
             values.count == 2 ? CGPoint(x: values[0], y: values[1]) : nil
         }
