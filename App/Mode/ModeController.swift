@@ -191,21 +191,11 @@ final class ModeController {
     private func runShortcut(_ name: String) {
         let name = name.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/shortcuts")
-        process.arguments = ["run", name]
-        process.terminationHandler = { [weak self] process in
-            let status = process.terminationStatus
-            Task { @MainActor in
-                if status != 0 {
-                    self?.show("ショートカット「\(name)」を実行できませんでした")
-                }
+        Task {
+            let status = try? await ProcessRunner.run("/usr/bin/shortcuts", ["run", name])
+            if status != 0 {
+                show("ショートカット「\(name)」を実行できませんでした")
             }
-        }
-        do {
-            try process.run()
-        } catch {
-            show("ショートカット「\(name)」を実行できませんでした")
         }
     }
 
