@@ -188,6 +188,22 @@ public struct StateStore: Sendable {
         }
     }
 
+    // MARK: - 見積もり
+
+    /// タスクの見積もり（タスクの ID → 分）。
+    public func estimates() throws -> [String: Int] {
+        try read()["estimates"] as? [String: Int] ?? [:]
+    }
+
+    /// 見積もりを保存する。nil なら消す。
+    public func setEstimate(_ minutes: Int?, taskID: String) throws {
+        try update { root in
+            var estimates = root["estimates"] as? [String: Any] ?? [:]
+            estimates[taskID] = minutes
+            root["estimates"] = estimates
+        }
+    }
+
     // MARK: - 読み書き
 
     private func read() throws -> [String: Any] {

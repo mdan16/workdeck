@@ -27,6 +27,17 @@ public struct DueCheck: Equatable, Sendable {
 
 /// どのタスクをどの順で見せるか。
 public enum DisplayRules {
+    /// 締めで「今週のどこかへ」にしたタスクの目印。予定日は付けず、毎朝の計画でやる日を選ぶ。
+    public static let thisWeekTag = "今週"
+
+    /// 見積もりの選択肢（分）。
+    public static let estimateChoices = [30, 60, 90]
+
+    /// 今週の候補：`#今週` の付いた未完了のタスク。
+    public static func thisWeek(_ tasks: [LocatedTask]) -> [LocatedTask] {
+        tasks.filter { isOpen($0.task) && $0.task.tags.contains(thisWeekTag) }
+    }
+
     /// 「今日」に出す最大件数。
     public static let todayLimit = 5
     /// この日数以上前の予定日なら「◯日持ち越し」を付ける。

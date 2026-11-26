@@ -90,7 +90,28 @@ public struct WorkLogEntry: Equatable, Sendable {
     ///
     /// 🆔 は Obsidian のリンク先に使えないため、リンクはノートまでにし、タスクは後ろの ID で特定する。
     public func line(calendar: Calendar) -> String {
-        "- \(Self.timeRange(start, end, calendar)) [[\(Self.linkTarget(path))|\(Self.label(title))]] (\(taskID))"
+        "- \(Self.timeRange(start, end, calendar)) \(link)"
+    }
+
+    /// `[[Projects/demo|タイトル]] (muxeqn27)`。`## 予定` の集中ブロックでも使う。
+    public var link: String {
+        "[[\(Self.linkTarget(path))|\(Self.label(title))]] (\(taskID))"
+    }
+
+    /// `[[Projects/demo|タイトル]] (muxeqn27)` を読む。パスには `.md` を付けて返す。
+    public static func parseLink(_ text: String) -> (path: String, title: String, taskID: String)? {
+        let text = text.trimmingWhitespace
+        guard text.hasPrefix("[["),
+              let close = text.range(of: "]]"),
+              let bar = text.range(of: "|", range: text.index(text.startIndex, offsetBy: 2)..<close.lowerBound)
+        else { return nil }
+        let target = text[text.index(text.startIndex, offsetBy: 2)..<bar.lowerBound]
+        let title = text[bar.upperBound..<close.lowerBound]
+        let rest = text[close.upperBound...].trimmingCharacters(in: .whitespaces)
+        guard rest.hasPrefix("("), rest.hasSuffix(")") else { return nil }
+        let id = String(rest.dropFirst().dropLast())
+        guard !target.isEmpty, !id.isEmpty, id.allSatisfy(isTaskIDCharacter) else { return nil }
+        return (String(target) + ".md", String(title), id)
     }
 
     /// `09:30 - 10:00`
