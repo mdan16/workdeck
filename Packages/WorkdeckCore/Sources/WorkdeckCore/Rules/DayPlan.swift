@@ -205,6 +205,40 @@ public struct DayPlan: Equatable, Sendable {
         blocks.removeAll { $0 == entry }
     }
 
+    /// 組み直す：まだ終わっていない集中ブロックを、`now`（5分単位に切り上げ）から順番と長さを保って空き時間に入れ直す。
+    /// 1つのブロックは分けずに、収まる最初の空き時間に入れる。1日の時間帯に入りきらないブロックは外して返す。
+    public func rescheduled(from now: ClockTime, day: TimeRange, routine: [ScheduleEntry]) -> (plan: DayPlan, overflow: [ScheduleEntry]) {
+        let start = ClockTime(minutes: (now.minutes + 4) / 5 * 5)
+        let done = blocks.filter { $0.range.end <= now }
+        let remaining = blocks.filter { $0.range.end > now }.sorted { $0.range.start < $1.range.start }
+
+        var next = DayPlan(meetings: meetings, blocks: done)
+        var overflow: [ScheduleEntry] = []
+        var cursor = start
+        for block in remaining {
+            let free = next.freeRanges(day: day, routine: routine)
+            let gap = free.first { gap in
+                let begin = max(gap.start, cursor)
+                return gap.end.minutes - begin.minutes >= block.range.minutes
+            }
+            guard let gap else {
+                overflow.append(block)
+                continue
+            }
+            let begin = max(gap.start, cursor)
+            var moved = block
+            moved.range = TimeRange(start: begin, end: ClockTime(minutes: begin.minutes + block.range.minutes))
+            next.blocks.append(moved)
+            cursor = moved.range.end
+        }
+        return (next, overflow)
+    }
+
+    /// `now` に始まる予定（声をかけるため）。始まりから `window` 分のあいだに入っているもの。
+    public func starting(at now: ClockTime, within window: Int = 2) -> [ScheduleEntry] {
+        (meetings + blocks).filter { $0.range.start <= now && now.minutes < $0.range.start.minutes + window }
+    }
+
     /// `## 予定` に書く行（時刻順）。
     public func lines(routine: [ScheduleEntry]) -> [String] {
         entries(routine: routine).map(\.line)

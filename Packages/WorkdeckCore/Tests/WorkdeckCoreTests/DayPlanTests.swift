@@ -92,6 +92,59 @@ struct DayPlanTests {
     }
 }
 
+struct RescheduleTests {
+    func time(_ h: Int, _ m: Int = 0) -> ClockTime { ClockTime(hour: h, minute: m) }
+    func range(_ a: ClockTime, _ b: ClockTime) -> TimeRange { TimeRange(start: a, end: b) }
+    let day = TimeRange(start: ClockTime(hour: 9), end: ClockTime(hour: 18))
+    var routine: [ScheduleEntry] { DayPlan.routine(checkSlots: .standard, lunch: range(time(12), time(13))) }
+
+    func block(_ title: String, _ a: ClockTime, _ b: ClockTime) -> ScheduleEntry {
+        ScheduleEntry(range: range(a, b), kind: .focus(taskID: title, path: "p.md", title: title))
+    }
+
+    @Test func shiftsRemainingBlocksKeepingOrder() {
+        let plan = DayPlan(
+            meetings: [ScheduleEntry(range: range(time(14), time(15)), kind: .meeting("定例"))],
+            blocks: [
+                block("済み", time(9), time(9, 30)),
+                block("A", time(10, 15), time(11, 15)),  // 60分（遅れた）
+                block("B", time(11, 15), time(11, 45)),  // 30分
+                block("C", time(13, 15), time(14, 45)),  // 90分
+            ])
+        // 11:02 に組み直す → 11:05 から。11:05-12:00 は55分なので A は入らず、15:15 からになる。
+        // 順番を保つので B は A の後ろ。C は入りきらない
+        let (next, overflow) = plan.rescheduled(from: time(11, 2), day: day, routine: routine)
+        #expect(next.blocks.map { "\($0.title) \($0.range.start.label)-\($0.range.end.label)" } == [
+            "済み 09:00-09:30", "A 15:15-16:15", "B 16:15-16:45",
+        ])
+        #expect(overflow.map(\.title) == ["C"])
+        #expect(next.meetings == plan.meetings)
+    }
+
+    @Test func overflowWhenDayIsFull() {
+        let plan = DayPlan(blocks: [block("A", time(16), time(17)), block("B", time(17, 15), time(18))])
+        // 17:20 には A は終わっている。B（45分）は 17:20-18:00 に入らない
+        let (next, overflow) = plan.rescheduled(from: time(17, 20), day: day, routine: routine)
+        #expect(next.blocks.map(\.title) == ["A"])
+        #expect(overflow.map(\.title) == ["B"])
+    }
+
+    @Test func roundsUpToFiveMinutes() {
+        let plan = DayPlan(blocks: [block("A", time(9), time(9, 30))])
+        let (next, _) = plan.rescheduled(from: time(9, 1), day: day, routine: routine)
+        #expect(next.blocks.first?.range == range(time(9, 5), time(9, 35)))
+    }
+
+    @Test func startingNow() {
+        let plan = DayPlan(
+            meetings: [ScheduleEntry(range: range(time(11, 30), time(12)), kind: .meeting("定例"))],
+            blocks: [block("A", time(10), time(11))])
+        #expect(plan.starting(at: time(10, 1)).map(\.title) == ["A"])
+        #expect(plan.starting(at: time(10, 2)).isEmpty)
+        #expect(plan.starting(at: time(11, 30)).map(\.title) == ["定例"])
+    }
+}
+
 struct DayPlanVaultTests {
     let daily = "Daily/2026-11-23.md"
     let location = DailyNoteLocation(folder: "Daily")
