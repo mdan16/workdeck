@@ -36,6 +36,14 @@ final class AppController {
     @ObservationIgnored private(set) lazy var settingsWindow = SettingsWindowController(controller: self)
     @ObservationIgnored private(set) lazy var planWatcher = PlanWatcher(
         settings: settings, mode: mode, timer: timer, nudge: nudge, clock: clock)
+    @ObservationIgnored private(set) lazy var closingWindow: ClosingWindowController = {
+        let model = ClosingModel(settings: settings, clock: clock)
+        model.chooseDestination = { [weak self] in self?.destinationPicker.show() }
+        return ClosingWindowController(model: model)
+    }()
+    @ObservationIgnored private(set) lazy var destinationPicker = Pickers.destinationNote(settings: settings) { [weak self] path in
+        await self?.closingWindow.model.move(to: path)
+    }
     @ObservationIgnored private(set) lazy var planWindow = PlanWindowController(model: PlanModel(settings: settings, clock: clock))
 
     init() {
@@ -76,8 +84,12 @@ final class AppController {
             ])
         }
         // 集中・会議モードが終わったら、待たせていた返信確認をすぐに出す
-        mode.onModeChanged = { [weak self] _ in
+        mode.onModeChanged = { [weak self] mode in
             self?.replyChecks.refresh()
+            // 締めモードにしたら、締めの手順を出す
+            if mode == .closing {
+                self?.closingWindow.show()
+            }
         }
         replyChecks.start()
         planWatcher.start()

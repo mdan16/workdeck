@@ -59,6 +59,9 @@ private struct MenuContent: View {
         Button("1日の計画…") {
             controller.planWindow.show()
         }
+        Button("終業前の締め…") {
+            controller.closingWindow.show()
+        }
         Divider()
         Button("設定…") {
             controller.settingsWindow.show()
