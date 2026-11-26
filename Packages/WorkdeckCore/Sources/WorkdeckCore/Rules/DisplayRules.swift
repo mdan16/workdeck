@@ -120,9 +120,14 @@ public enum DisplayRules {
         tasks.filter { isOpen($0.task) && $0.task.tags.contains(InboxForm.waitingTag) }
     }
 
-    /// 受け箱（Inbox.md）の未完了のタスク。
+    /// 受け箱の未仕分け：Inbox.md の未完了のタスクのうち、予定日も、返信・待ち・今週の目印もないもの。
+    /// 返信確認は確認枠で、今週のどこかは毎朝の計画で扱うので、仕分けには出さない。
     public static func inbox(_ tasks: [LocatedTask]) -> [LocatedTask] {
-        tasks.filter { isOpen($0.task) && $0.path == Vault.inboxPath }
+        let handled: Set<String> = [InboxForm.waitingTag, InboxForm.replyTag, thisWeekTag]
+        return tasks.filter { located in
+            isOpen(located.task) && located.path == Vault.inboxPath && located.task.scheduled == nil
+                && handled.isDisjoint(with: located.task.tags)
+        }
     }
 
     /// 明日の候補：予定日が明日の未完了のタスク。
