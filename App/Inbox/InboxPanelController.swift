@@ -172,6 +172,13 @@ final class InboxPanelController {
             break
         }
 
+        // 種類と確認枠の欄では、← → と同じように ⌃P・⌃N でも選ぶ
+        if model.form.focus == .kind || model.form.focus == .slot,
+           event.modifierFlags.contains(.control), let offset = event.listMove {
+            model.form.step(offset)
+            return true
+        }
+
         switch keyCode {
         case kVK_Return, kVK_ANSI_KeypadEnter:
             save()
