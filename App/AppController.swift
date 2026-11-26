@@ -26,8 +26,13 @@ final class AppController {
         timer: timer,
         checks: replyChecks,
         mode: mode,
-        openInbox: { [weak self] in self?.inboxPanel.show() },
-        pickTask: { [weak self] in self?.taskPicker.show() }
+        actions: MiniWindowActions(
+            openInbox: { [weak self] in self?.inboxPanel.show() },
+            pickTask: { [weak self] in self?.taskPicker.show() },
+            openPlan: { [weak self] in self?.planWindow.show() },
+            openClosing: { [weak self] in self?.closingWindow.show() },
+            openSettings: { [weak self] in self?.settingsWindow.show() }
+        )
     )
     @ObservationIgnored private(set) lazy var nudge = NudgeController(mode: mode, clock: clock) { [weak self] in
         self?.inboxPanel.show()
@@ -102,6 +107,8 @@ final class AppController {
 
     func setMiniWindowCorner(_ corner: MiniWindowCorner) {
         settings.miniWindowCorner = corner
+        // 隅を選び直したら、ドラッグで動かした場所は忘れる
+        settings.miniWindowOrigin = nil
         miniWindow.update()
     }
 

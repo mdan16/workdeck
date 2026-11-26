@@ -39,27 +39,36 @@ private final class MiniPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+/// 小窓からできること。
+struct MiniWindowActions {
+    var openInbox: () -> Void
+    var pickTask: () -> Void
+    var openPlan: () -> Void
+    var openClosing: () -> Void
+    var openSettings: () -> Void
+}
+
 @MainActor
 final class MiniWindowController {
     private let settings: AppSettings
     private let timer: TimerController
     private let checks: ReplyCheckWatcher
     private let mode: ModeController
-    private let openInbox: () -> Void
-    private let pickTask: () -> Void
+    private let actions: MiniWindowActions
     private var panel: MiniPanel?
     private var screenObserver: NSObjectProtocol?
+    /// ドラッグを始めたときの小窓の位置とマウスの位置（画面の座標）。
+    private var dragStart: (origin: NSPoint, mouse: NSPoint)?
 
     init(
         settings: AppSettings, timer: TimerController, checks: ReplyCheckWatcher, mode: ModeController,
-        openInbox: @escaping () -> Void, pickTask: @escaping () -> Void
+        actions: MiniWindowActions
     ) {
         self.settings = settings
         self.timer = timer
         self.checks = checks
         self.mode = mode
-        self.openInbox = openInbox
-        self.pickTask = pickTask
+        self.actions = actions
     }
 
     func start() {
@@ -84,7 +93,10 @@ final class MiniWindowController {
 
     private func makePanel() -> MiniPanel {
         let panel = MiniPanel()
-        let view = MiniWindowView(timer: timer, checks: checks, mode: mode, openInbox: openInbox, pickTask: pickTask)
+        let view = MiniWindowView(
+            timer: timer, checks: checks, mode: mode, actions: actions,
+            dragChanged: { [weak self] in self?.dragChanged() },
+            dragEnded: { [weak self] in self?.dragEnded() })
         let hosting = FirstMouseHostingView(rootView: view)
         hosting.sizingOptions = []
         hosting.frame = NSRect(origin: .zero, size: MiniWindowView.size)
@@ -93,8 +105,35 @@ final class MiniWindowController {
         return panel
     }
 
-    /// メニューバーのある画面の隅に置く。
+    /// ドラッグで動かす。ビューの座標は小窓といっしょに動くので、画面の座標でマウスの動きを測る。
+    private func dragChanged() {
+        guard let panel else { return }
+        let mouse = NSEvent.mouseLocation
+        if dragStart == nil {
+            dragStart = (panel.frame.origin, mouse)
+        }
+        guard let start = dragStart else { return }
+        panel.setFrameOrigin(NSPoint(x: start.origin.x + mouse.x - start.mouse.x, y: start.origin.y + mouse.y - start.mouse.y))
+    }
+
+    /// 離した場所を覚える。
+    private func dragEnded() {
+        dragStart = nil
+        if let panel {
+            settings.miniWindowOrigin = panel.frame.origin
+        }
+    }
+
+    /// ドラッグで動かした場所があればそこに、なければメニューバーのある画面の隅に置く。
+    /// 覚えた場所が画面の外になった（画面の構成が変わった）ときは、隅に戻す。
     private func place(_ panel: NSPanel) {
+        if let origin = settings.miniWindowOrigin {
+            let frame = NSRect(origin: origin, size: MiniWindowView.size)
+            if NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }) {
+                panel.setFrame(frame, display: true)
+                return
+            }
+        }
         guard let screen = NSScreen.screens.first else { return }
         let frame = screen.visibleFrame
         let size = MiniWindowView.size
@@ -117,8 +156,9 @@ struct MiniWindowView: View {
     let timer: TimerController
     let checks: ReplyCheckWatcher
     let mode: ModeController
-    var openInbox: () -> Void
-    var pickTask: () -> Void
+    let actions: MiniWindowActions
+    var dragChanged: () -> Void
+    var dragEnded: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
@@ -151,7 +191,7 @@ struct MiniWindowView: View {
             }
             Spacer(minLength: 0)
             Button {
-                timer.session == nil ? pickTask() : timer.stop()
+                timer.session == nil ? actions.pickTask() : timer.stop()
             } label: {
                 Image(systemName: timer.session == nil ? "play.fill" : "stop.fill")
                     .frame(width: 28, height: 28)
@@ -168,7 +208,18 @@ struct MiniWindowView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.25)))
         .contentShape(Rectangle())
-        .onTapGesture(perform: openInbox)
+        .onTapGesture(perform: actions.openInbox)
+        .gesture(
+            DragGesture(minimumDistance: 3)
+                .onChanged { _ in dragChanged() }
+                .onEnded { _ in dragEnded() }
+        )
+        .contextMenu {
+            Button("1日の計画…", action: actions.openPlan)
+            Button("終業前の締め…", action: actions.openClosing)
+            Divider()
+            Button("設定…", action: actions.openSettings)
+        }
     }
 
     /// 会議モードの間に出す会議の名前（名前がなければ会議メモの名前）。

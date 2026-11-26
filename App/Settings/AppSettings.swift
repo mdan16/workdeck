@@ -18,6 +18,7 @@ final class AppSettings {
         static let dayEnd = "dayEndMinutes"
         static let lunchStart = "lunchStartMinutes"
         static let lunchEnd = "lunchEndMinutes"
+        static let miniWindowOrigin = "miniWindowOrigin"
     }
 
     private let defaults: UserDefaults
@@ -84,6 +85,17 @@ final class AppSettings {
         return range.minutes > 0 ? range : nil
     }
 
+    /// ドラッグで動かした小窓の位置（画面の座標の左下）。nil なら `miniWindowCorner` の隅に置く。
+    var miniWindowOrigin: CGPoint? {
+        didSet {
+            if let origin = miniWindowOrigin {
+                defaults.set([origin.x, origin.y], forKey: Key.miniWindowOrigin)
+            } else {
+                defaults.removeObject(forKey: Key.miniWindowOrigin)
+            }
+        }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         vaultURL = defaults.string(forKey: Key.vaultPath).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -101,5 +113,8 @@ final class AppSettings {
         dayEndMinutes = minutes(Key.dayEnd, 18 * 60)
         lunchStartMinutes = minutes(Key.lunchStart, 12 * 60)
         lunchEndMinutes = minutes(Key.lunchEnd, 13 * 60)
+        miniWindowOrigin = (defaults.array(forKey: Key.miniWindowOrigin) as? [Double]).flatMap { values in
+            values.count == 2 ? CGPoint(x: values[0], y: values[1]) : nil
+        }
     }
 }
