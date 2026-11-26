@@ -148,7 +148,8 @@ public struct StateStore: Sendable {
         else { return nil }
         return ModeState(
             mode: mode, since: since,
-            meetingNote: entry["meetingNote"] as? String, meetingTitle: entry["meetingTitle"] as? String)
+            meetingNote: entry["meetingNote"] as? String, meetingTitle: entry["meetingTitle"] as? String,
+            focusMinutes: entry["focusMinutes"] as? Int)
     }
 
     public func setMode(_ state: ModeState) throws {
@@ -158,6 +159,7 @@ public struct StateStore: Sendable {
             entry["since"] = formatter.string(from: state.since)
             entry["meetingNote"] = state.meetingNote
             entry["meetingTitle"] = state.meetingTitle
+            entry["focusMinutes"] = state.focusMinutes
             root["mode"] = entry
         }
     }

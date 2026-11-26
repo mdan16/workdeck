@@ -108,6 +108,20 @@ struct DisplayRulesTests {
         #expect(date("2026-11-23").days(since: date("2026-10-31")) == 23)
     }
 
+    @Test func focusLengthIsChosen() {
+        let start = TempVault.fixedNow
+        let focus = ModeState(mode: .focus, since: start, focusMinutes: 90)
+        #expect(focus.focusRemaining(now: start + 3600) == TimeInterval(30 * 60))
+        #expect(ModeState(mode: .focus, since: start).focusLength == 50)
+    }
+
+    @Test func focusChoicesText() {
+        #expect(WorkMode.focusChoices(text: "50, 15、25 90分 25") == [15, 25, 50, 90])
+        #expect(WorkMode.focusChoices(text: "") == nil)
+        #expect(WorkMode.focusChoices(text: "0, 25") == nil)
+        #expect(WorkMode.focusChoices(text: "25, あ") == nil)
+    }
+
     @Test func focusRemaining() {
         let start = TempVault.fixedNow
         let focus = ModeState(mode: .focus, since: start)
@@ -128,6 +142,10 @@ struct ModeStateStoreTests {
         try store.setMode(ModeState(mode: .normal, since: TempVault.fixedNow))
         #expect(try store.mode()?.meetingNote == nil)
         #expect(try store.mode()?.meetingTitle == nil)
+
+        let focus = ModeState(mode: .focus, since: TempVault.fixedNow, focusMinutes: 25)
+        try store.setMode(focus)
+        #expect(try store.mode() == focus)
 
         try store.setTodayOrder(["b", "a"])
         #expect(try store.todayOrder() == ["b", "a"])
