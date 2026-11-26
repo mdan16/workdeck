@@ -56,6 +56,12 @@ private struct MenuContent: View {
             get: { controller.settings.showMiniWindow },
             set: { controller.setMiniWindowVisible($0) }
         ))
+        Button("1日の計画…") {
+            controller.planWindow.show()
+        }
+        Button("終業前の締め…") {
+            controller.closingWindow.show()
+        }
         Divider()
         Button("設定…") {
             controller.settingsWindow.show()

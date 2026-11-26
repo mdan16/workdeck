@@ -40,6 +40,43 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            LabeledContent("1日の時間帯") {
+                timeRangePicker(
+                    start: Binding(get: { controller.settings.dayStartMinutes }, set: { controller.settings.dayStartMinutes = $0 }),
+                    end: Binding(get: { controller.settings.dayEndMinutes }, set: { controller.settings.dayEndMinutes = $0 }))
+            }
+            LabeledContent("昼休み") {
+                timeRangePicker(
+                    start: Binding(get: { controller.settings.lunchStartMinutes }, set: { controller.settings.lunchStartMinutes = $0 }),
+                    end: Binding(get: { controller.settings.lunchEndMinutes }, set: { controller.settings.lunchEndMinutes = $0 }))
+            }
+            LabeledContent("集中する長さ") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 6) {
+                        TextField("", text: Binding(
+                            get: { controller.settings.focusChoicesText },
+                            set: { controller.settings.focusChoicesText = $0 }
+                        ), prompt: Text("15, 25, 50, 90"))
+                        .frame(width: 150)
+                        Text("分　既定")
+                        Picker("", selection: Binding(
+                            get: { controller.settings.defaultFocusMinutes },
+                            set: { controller.settings.defaultFocusMinutes = $0 }
+                        )) {
+                            ForEach(Array(Set(controller.settings.focusChoices + [controller.settings.defaultFocusMinutes])).sorted(), id: \.self) {
+                                Text("\($0)分").tag($0)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 80)
+                    }
+                    if WorkMode.focusChoices(text: controller.settings.focusChoicesText) == nil {
+                        Text("「15, 25, 50」の形で入れてください（読めない間は初期値を使います）")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
             LabeledContent("確認枠の時刻") {
                 VStack(alignment: .trailing, spacing: 2) {
                     TextField("", text: Binding(
@@ -65,6 +102,25 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 480)
+    }
+
+    /// 30分ごとの時刻で、始まりと終わりを選ぶ。
+    private func timeRangePicker(start: Binding<Int>, end: Binding<Int>) -> some View {
+        HStack(spacing: 6) {
+            halfHourPicker(start)
+            Text("〜")
+            halfHourPicker(end)
+        }
+    }
+
+    private func halfHourPicker(_ selection: Binding<Int>) -> some View {
+        Picker("", selection: selection) {
+            ForEach(Array(stride(from: 0, through: 24 * 60, by: 30)), id: \.self) { minutes in
+                Text(ClockTime(minutes: minutes).label).tag(minutes)
+            }
+        }
+        .labelsHidden()
+        .frame(width: 90)
     }
 }
 

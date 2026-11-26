@@ -26,6 +26,8 @@ struct InboxPanelView: View {
                     focused: model.focus == .board,
                     nextStepFocused: $nextStepFocused,
                     meetingTitleFocused: $meetingTitleFocused,
+                    focusLengthFocused: model.focus == .focusLength,
+                    onCustomFocusField: { model.boardFocus = .focusMinutes },
                     pickTask: pickTask,
                     chooseMeetingNote: chooseMeetingNote
                 )
@@ -116,6 +118,10 @@ struct InboxPanelView: View {
             model.board.mode.mode == .normal
                 ? "今日をすべて表示中　↑↓で選ぶ　⌥↑↓で順番　Enterで計測　⌘Enterで完了"
                 : "↑↓で選ぶ　Enterで計測　⌘Enterで完了　Escで閉じる"
+        case .focusLength:
+            "←→（⌃P・⌃N）で集中する長さを選ぶ　「自由…」はEnterで分を入れる　Tabで移動"
+        case .focusMinutes:
+            "分を入れてEnterで決める　Tabで移動　Escで閉じる"
         case .nextStep:
             "Enterで次の1手を保存　Tabで移動　Escで閉じる"
         case .meetingTitle:

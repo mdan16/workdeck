@@ -179,6 +179,19 @@ public struct TaskItem: Equatable, Sendable {
         }
     }
 
+    /// タグを足す（すでにあれば何もしない）。ID の手前に入れる。
+    public mutating func addTag(_ tag: String) {
+        guard !tags.contains(tag) else { return }
+        insert(.tag(tag, raw: "#" + tag), at: insertionIndex(beforeID: true))
+    }
+
+    /// タグを外す（なければ何もしない）。
+    public mutating func removeTag(_ tag: String) {
+        if let index = tokens.firstIndex(where: { if case .tag(let t, _) = $0 { t == tag } else { false } }) {
+            remove(at: index)
+        }
+    }
+
     // MARK: - 部品の追加と削除
 
     /// 末尾の空白の手前（`beforeID` なら、さらに 🆔 とブロックIDの手前）。

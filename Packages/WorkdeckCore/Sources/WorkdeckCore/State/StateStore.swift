@@ -148,7 +148,8 @@ public struct StateStore: Sendable {
         else { return nil }
         return ModeState(
             mode: mode, since: since,
-            meetingNote: entry["meetingNote"] as? String, meetingTitle: entry["meetingTitle"] as? String)
+            meetingNote: entry["meetingNote"] as? String, meetingTitle: entry["meetingTitle"] as? String,
+            focusMinutes: entry["focusMinutes"] as? Int)
     }
 
     public func setMode(_ state: ModeState) throws {
@@ -158,6 +159,7 @@ public struct StateStore: Sendable {
             entry["since"] = formatter.string(from: state.since)
             entry["meetingNote"] = state.meetingNote
             entry["meetingTitle"] = state.meetingTitle
+            entry["focusMinutes"] = state.focusMinutes
             root["mode"] = entry
         }
     }
@@ -185,6 +187,22 @@ public struct StateStore: Sendable {
             let trimmed = text.trimmingWhitespace
             steps[taskID] = trimmed.isEmpty ? nil : trimmed
             root["nextSteps"] = steps
+        }
+    }
+
+    // MARK: - 見積もり
+
+    /// タスクの見積もり（タスクの ID → 分）。
+    public func estimates() throws -> [String: Int] {
+        try read()["estimates"] as? [String: Int] ?? [:]
+    }
+
+    /// 見積もりを保存する。nil なら消す。
+    public func setEstimate(_ minutes: Int?, taskID: String) throws {
+        try update { root in
+            var estimates = root["estimates"] as? [String: Any] ?? [:]
+            estimates[taskID] = minutes
+            root["estimates"] = estimates
         }
     }
 

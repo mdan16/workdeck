@@ -26,14 +26,30 @@ final class AppController {
         timer: timer,
         checks: replyChecks,
         mode: mode,
-        openInbox: { [weak self] in self?.inboxPanel.show() },
-        pickTask: { [weak self] in self?.taskPicker.show() }
+        actions: MiniWindowActions(
+            openInbox: { [weak self] in self?.inboxPanel.show() },
+            pickTask: { [weak self] in self?.taskPicker.show() },
+            openPlan: { [weak self] in self?.planWindow.show() },
+            openClosing: { [weak self] in self?.closingWindow.show() },
+            openSettings: { [weak self] in self?.settingsWindow.show() }
+        )
     )
     @ObservationIgnored private(set) lazy var nudge = NudgeController(mode: mode, clock: clock) { [weak self] in
         self?.inboxPanel.show()
     }
 
     @ObservationIgnored private(set) lazy var settingsWindow = SettingsWindowController(controller: self)
+    @ObservationIgnored private(set) lazy var planWatcher = PlanWatcher(
+        settings: settings, mode: mode, timer: timer, nudge: nudge, clock: clock)
+    @ObservationIgnored private(set) lazy var closingWindow: ClosingWindowController = {
+        let model = ClosingModel(settings: settings, clock: clock)
+        model.chooseDestination = { [weak self] in self?.destinationPicker.show() }
+        return ClosingWindowController(model: model)
+    }()
+    @ObservationIgnored private(set) lazy var destinationPicker = Pickers.destinationNote(settings: settings) { [weak self] path in
+        await self?.closingWindow.model.move(to: path)
+    }
+    @ObservationIgnored private(set) lazy var planWindow = PlanWindowController(model: PlanModel(settings: settings, clock: clock))
 
     init() {
         timer = TimerController(settings: settings, clock: clock)
@@ -53,7 +69,7 @@ final class AppController {
         mode.onNeedsTask = { [weak self] in self?.taskPicker.show() }
         mode.onFocusEnded = { [weak self] in
             guard let self else { return }
-            nudge.show("集中の50分が終わりました", actions: [
+            nudge.show("集中の\(mode.state.focusLength)分が終わりました", actions: [
                 NudgeController.Action(title: "通常に戻る") { [weak self] in
                     self?.nudge.hide()
                     self?.mode.select(.normal)
@@ -73,10 +89,15 @@ final class AppController {
             ])
         }
         // 集中・会議モードが終わったら、待たせていた返信確認をすぐに出す
-        mode.onModeChanged = { [weak self] _ in
+        mode.onModeChanged = { [weak self] mode in
             self?.replyChecks.refresh()
+            // 締めモードにしたら、締めの手順を出す
+            if mode == .closing {
+                self?.closingWindow.show()
+            }
         }
         replyChecks.start()
+        planWatcher.start()
     }
 
     func setMiniWindowVisible(_ visible: Bool) {
@@ -86,6 +107,8 @@ final class AppController {
 
     func setMiniWindowCorner(_ corner: MiniWindowCorner) {
         settings.miniWindowCorner = corner
+        // 隅を選び直したら、ドラッグで動かした場所は忘れる
+        settings.miniWindowOrigin = nil
         miniWindow.update()
     }
 

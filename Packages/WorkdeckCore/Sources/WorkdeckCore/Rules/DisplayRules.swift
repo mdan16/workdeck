@@ -27,6 +27,17 @@ public struct DueCheck: Equatable, Sendable {
 
 /// どのタスクをどの順で見せるか。
 public enum DisplayRules {
+    /// 締めで「今週のどこかへ」にしたタスクの目印。予定日は付けず、毎朝の計画でやる日を選ぶ。
+    public static let thisWeekTag = "今週"
+
+    /// 見積もりの選択肢（分）。
+    public static let estimateChoices = [30, 60, 90]
+
+    /// 今週の候補：`#今週` の付いた未完了のタスク。
+    public static func thisWeek(_ tasks: [LocatedTask]) -> [LocatedTask] {
+        tasks.filter { isOpen($0.task) && $0.task.tags.contains(thisWeekTag) }
+    }
+
     /// 「今日」に出す最大件数。
     public static let todayLimit = 5
     /// この日数以上前の予定日なら「◯日持ち越し」を付ける。
@@ -109,9 +120,14 @@ public enum DisplayRules {
         tasks.filter { isOpen($0.task) && $0.task.tags.contains(InboxForm.waitingTag) }
     }
 
-    /// 受け箱（Inbox.md）の未完了のタスク。
+    /// 受け箱の未仕分け：Inbox.md の未完了のタスクのうち、予定日も、返信・待ち・今週の目印もないもの。
+    /// 返信確認は確認枠で、今週のどこかは毎朝の計画で扱うので、仕分けには出さない。
     public static func inbox(_ tasks: [LocatedTask]) -> [LocatedTask] {
-        tasks.filter { isOpen($0.task) && $0.path == Vault.inboxPath }
+        let handled: Set<String> = [InboxForm.waitingTag, InboxForm.replyTag, thisWeekTag]
+        return tasks.filter { located in
+            isOpen(located.task) && located.path == Vault.inboxPath && located.task.scheduled == nil
+                && handled.isDisjoint(with: located.task.tags)
+        }
     }
 
     /// 明日の候補：予定日が明日の未完了のタスク。

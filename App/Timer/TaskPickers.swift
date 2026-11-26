@@ -51,6 +51,33 @@ enum Pickers {
         ))
     }
 
+    /// 締めで受け箱のタスクを移す先のノートを選ぶ（受け箱とデイリーノート以外）。
+    static func destinationNote(settings: AppSettings, choose: @escaping @MainActor (String) async -> String?) -> ListPickerController<String> {
+        ListPickerController(.init(
+            placeholder: "移す先のノートを探す",
+            hint: "新しく更新したノートから　Enterで移す　Escで閉じる",
+            emptyText: "ノートが見つかりません",
+            load: {
+                let root = try vaultRoot(settings)
+                let location = DailyNoteLocation.load(vaultRoot: root)
+                return try await load {
+                    try Vault(root: root).notesByModified().filter { path in
+                        path != Vault.inboxPath && (location.folder.isEmpty || !path.hasPrefix(location.folder + "/"))
+                    }
+                }
+            },
+            row: { path in
+                let folder = path.split(separator: "/").dropLast().joined(separator: "/")
+                return PickerRow(title: noteName(path), detail: folder)
+            },
+            filter: { paths, query in
+                let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+                return paths.filter { path in words.allSatisfy { path.lowercased().contains($0) } }
+            },
+            choose: choose
+        ))
+    }
+
     static func noteName(_ path: String) -> String {
         let name = path.split(separator: "/").last.map(String.init) ?? path
         return name.hasSuffix(".md") ? String(name.dropLast(3)) : name

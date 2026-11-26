@@ -160,6 +160,32 @@ final class InboxPanelController {
         switch model.focus {
         case .board:
             return handleBoard(event)
+        case .focusLength:
+            let board = model.board
+            if let offset = event.listMove {
+                board.stepFocusLength(offset)
+                return true
+            }
+            switch keyCode {
+            case kVK_LeftArrow, kVK_RightArrow:
+                board.stepFocusLength(keyCode == kVK_LeftArrow ? -1 : 1)
+                return true
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if board.customFocusSelected {
+                    board.beginCustomFocus()
+                    model.boardFocus = .focusMinutes
+                }
+                return true
+            default:
+                return false
+            }
+        case .focusMinutes:
+            guard keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter else { return false }
+            if model.board.applyCustomFocus() {
+                model.boardFocus = .focusLength
+                applyFocus()
+            }
+            return true
         case .nextStep:
             guard keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter else { return false }
             model.board.saveNextStep()
@@ -238,7 +264,9 @@ final class InboxPanelController {
             model.nextStepFocusRequest += 1
         case .meetingTitle:
             model.meetingTitleFocusRequest += 1
-        case .form, .board:
+        case .focusMinutes:
+            model.board.customFocusRequest += 1
+        case .form, .board, .focusLength:
             panel?.makeFirstResponder(nil)
         }
     }

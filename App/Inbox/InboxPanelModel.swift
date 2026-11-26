@@ -19,6 +19,10 @@ final class InboxPanelModel {
         case form(InboxForm.Field)
         /// モードごとのタスクの一覧（↑↓で選ぶ）
         case board
+        /// 集中モードの集中する長さ（← → で選ぶ）
+        case focusLength
+        /// 集中する長さの「自由…」の入力欄
+        case focusMinutes
         /// 集中モードの「次の1手」
         case nextStep
         /// 会議モードの会議の名前
@@ -54,6 +58,12 @@ final class InboxPanelModel {
         var order = form.focusOrder.map(Field.form)
         if !needsVault, !board.selectable.isEmpty {
             order.append(.board)
+        }
+        if !needsVault, board.mode.mode == .focus {
+            order.append(.focusLength)
+            if board.customFocusSelected {
+                order.append(.focusMinutes)
+            }
         }
         if !needsVault, board.mode.mode == .focus, board.timer.session != nil {
             order.append(.nextStep)

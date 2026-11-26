@@ -14,6 +14,13 @@ final class AppSettings {
         static let focusOnShortcut = "focusOnShortcut"
         static let focusOffShortcut = "focusOffShortcut"
         static let checkSlots = "checkSlots"
+        static let dayStart = "dayStartMinutes"
+        static let dayEnd = "dayEndMinutes"
+        static let lunchStart = "lunchStartMinutes"
+        static let lunchEnd = "lunchEndMinutes"
+        static let miniWindowOrigin = "miniWindowOrigin"
+        static let focusChoices = "focusChoices"
+        static let defaultFocusMinutes = "defaultFocusMinutes"
     }
 
     private let defaults: UserDefaults
@@ -53,6 +60,58 @@ final class AppSettings {
         CheckSlotSchedule(text: checkSlotsText) ?? .standard
     }
 
+    /// 1日の時間帯（タイムラインの範囲。0時からの分）。
+    var dayStartMinutes: Int {
+        didSet { defaults.set(dayStartMinutes, forKey: Key.dayStart) }
+    }
+
+    var dayEndMinutes: Int {
+        didSet { defaults.set(dayEndMinutes, forKey: Key.dayEnd) }
+    }
+
+    /// 昼休み（0時からの分）。始まりと終わりが同じなら昼休みなし。
+    var lunchStartMinutes: Int {
+        didSet { defaults.set(lunchStartMinutes, forKey: Key.lunchStart) }
+    }
+
+    var lunchEndMinutes: Int {
+        didSet { defaults.set(lunchEndMinutes, forKey: Key.lunchEnd) }
+    }
+
+    var day: TimeRange {
+        TimeRange(start: ClockTime(minutes: dayStartMinutes), end: ClockTime(minutes: dayEndMinutes))
+    }
+
+    var lunch: TimeRange? {
+        let range = TimeRange(start: ClockTime(minutes: lunchStartMinutes), end: ClockTime(minutes: lunchEndMinutes))
+        return range.minutes > 0 ? range : nil
+    }
+
+    /// ドラッグで動かした小窓の位置（画面の座標の左下）。nil なら `miniWindowCorner` の隅に置く。
+    var miniWindowOrigin: CGPoint? {
+        didSet {
+            if let origin = miniWindowOrigin {
+                defaults.set([origin.x, origin.y], forKey: Key.miniWindowOrigin)
+            } else {
+                defaults.removeObject(forKey: Key.miniWindowOrigin)
+            }
+        }
+    }
+
+    /// 集中する長さの選択肢（`15, 25, 50, 90` の形）。読めなければ初期値を使う。
+    var focusChoicesText: String {
+        didSet { defaults.set(focusChoicesText, forKey: Key.focusChoices) }
+    }
+
+    var focusChoices: [Int] {
+        WorkMode.focusChoices(text: focusChoicesText) ?? WorkMode.standardFocusChoices
+    }
+
+    /// 集中モードにしたときの既定の長さ（分）。
+    var defaultFocusMinutes: Int {
+        didSet { defaults.set(defaultFocusMinutes, forKey: Key.defaultFocusMinutes) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         vaultURL = defaults.string(forKey: Key.vaultPath).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -63,5 +122,18 @@ final class AppSettings {
         focusOnShortcut = defaults.string(forKey: Key.focusOnShortcut) ?? ""
         focusOffShortcut = defaults.string(forKey: Key.focusOffShortcut) ?? ""
         checkSlotsText = defaults.string(forKey: Key.checkSlots) ?? CheckSlotSchedule.standard.text
+        func minutes(_ key: String, _ fallback: Int) -> Int {
+            defaults.object(forKey: key) == nil ? fallback : defaults.integer(forKey: key)
+        }
+        dayStartMinutes = minutes(Key.dayStart, 9 * 60)
+        dayEndMinutes = minutes(Key.dayEnd, 18 * 60)
+        lunchStartMinutes = minutes(Key.lunchStart, 12 * 60)
+        lunchEndMinutes = minutes(Key.lunchEnd, 13 * 60)
+        focusChoicesText = defaults.string(forKey: Key.focusChoices)
+            ?? WorkMode.standardFocusChoices.map(String.init).joined(separator: ", ")
+        defaultFocusMinutes = minutes(Key.defaultFocusMinutes, WorkMode.defaultFocusMinutes)
+        miniWindowOrigin = (defaults.array(forKey: Key.miniWindowOrigin) as? [Double]).flatMap { values in
+            values.count == 2 ? CGPoint(x: values[0], y: values[1]) : nil
+        }
     }
 }

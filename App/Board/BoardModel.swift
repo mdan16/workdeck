@@ -18,6 +18,11 @@ final class BoardModel {
     /// パネルを開いているあいだに完了にしたタスク（パス#ブロックID）。閉じるまでは取り消し線で残す。
     private(set) var doneKeys: Set<String> = []
     var nextStepDraft = ""
+    /// 集中する長さで「自由…」を選んでいるか。
+    var customFocusSelected = false
+    var customFocusDraft = ""
+    /// 「自由…」の入力欄へフォーカスを移す。
+    var customFocusRequest = 0
     var meetingTitleDraft = ""
 
     let mode: ModeController
@@ -121,6 +126,52 @@ final class BoardModel {
 
     func isSelected(_ task: LocatedTask, focused: Bool) -> Bool {
         focused && selected.map { $0.path == task.path && $0.line == task.line } == true
+    }
+
+    // MARK: - 集中する長さ
+
+    /// 集中する長さの選択肢（設定の選択肢と、今の長さ）。
+    var focusOptions: [Int] {
+        Array(Set(settings.focusChoices + [mode.state.focusLength])).sorted()
+    }
+
+    /// ← → で選ぶ。選択肢の最後に「自由…」がある。
+    func stepFocusLength(_ offset: Int) {
+        let options = focusOptions
+        let count = options.count + 1
+        let index = customFocusSelected ? options.count : (options.firstIndex(of: mode.state.focusLength) ?? 0)
+        let next = ((index + offset) % count + count) % count
+        if next == options.count {
+            customFocusSelected = true
+        } else {
+            chooseFocus(options[next])
+        }
+    }
+
+    func chooseFocus(_ minutes: Int) {
+        customFocusSelected = false
+        mode.setFocusMinutes(minutes)
+    }
+
+    /// 「自由…」を選んで、入力欄に移る。
+    func beginCustomFocus() {
+        customFocusSelected = true
+        customFocusDraft = String(mode.state.focusLength)
+        customFocusRequest += 1
+    }
+
+    /// 「自由…」に入れた分を使う。読めなければ false。
+    @discardableResult
+    func applyCustomFocus() -> Bool {
+        guard let minutes = Int(customFocusDraft.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "分", with: "")),
+              WorkMode.focusMinutesRange.contains(minutes)
+        else {
+            message = "集中する長さは\(WorkMode.focusMinutesRange.lowerBound)〜\(WorkMode.focusMinutesRange.upperBound)分で入れてください"
+            return false
+        }
+        message = nil
+        chooseFocus(minutes)
+        return true
     }
 
     // MARK: - 読み書き
